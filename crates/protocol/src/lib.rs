@@ -526,6 +526,15 @@ mod tests {
         );
     }
 
+    /// 13.10: a dwarf's needs are named `hungry` and `miserable` on the wire.
+    #[test]
+    fn a_dwarfs_needs_are_literal_on_the_wire() {
+        let wire = r#"{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"idle","light":null,"hungry":true,"miserable":false}"#;
+        let entity: Entity = serde_json::from_str(wire).unwrap();
+        assert_eq!((entity.hungry, entity.miserable), (Some(true), Some(false)));
+        assert_eq!(serde_json::to_string(&entity).unwrap(), wire);
+    }
+
     #[test]
     fn a_working_dwarf_round_trips_each_job_and_the_stone_he_carries() {
         let head = r#"{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"work","light":null,"identity":{"name":"durin","epithet":"ironhand","colour":"red"},"profession":"miner""#;
