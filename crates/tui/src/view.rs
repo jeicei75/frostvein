@@ -526,13 +526,14 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
             mirror.dims().z.saturating_sub(1),
             dwarves
         );
-        // Only while someone is hungry, so a fed crew's line keeps room for a refusal.
-        if hungry > 0 {
-            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));
-        }
+        // 13.10 review (Wolf, D2 (a)): the refusal first, so it shows whole and the counts clip.
         if let Some(refusal) = &state.refusal {
             status.push_str("  ");
             status.push_str(client_core::refusal_text(refusal));
+        }
+        // Only while someone is hungry.
+        if hungry > 0 {
+            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));
         }
         status
     };
@@ -1494,6 +1495,22 @@ mod tests {
         let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
         assert!(
             status.contains("dwarves 3  N up  hungry 2  miserable 1"),
+            "{status:?}"
+        );
+
+        // 13.10 review (Wolf, D2 (a)): a refusal comes before the counts, so at 80 columns it
+        // shows whole while anyone is hungry and the counts clip instead.
+        let mut state = normal_state((2, 1), 1);
+        state.refusal = Some(protocol::Refusal::PlaceStockpile {
+            rect: protocol::Rect {
+                min: [2, 1, 1],
+                max: [2, 1, 1],
+            },
+        });
+        let framebuffer = render(&mirror(&snapshot), &state, 80, 6);
+        let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
+        assert!(
+            status.ends_with("N up  stockpile refused: no valid cells  hungr"),
             "{status:?}"
         );
     }
