@@ -177,6 +177,26 @@
     "schema": 2,
     "turns": 201
   },
+  "08119019-67ad-4ce6-90c4-7948c74b54eb.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 225799,
+        "cache_read": 13368463,
+        "input": 262,
+        "output": 77404
+      }
+    },
+    "cache_creation": 225799,
+    "cache_read": 13368463,
+    "input": 262,
+    "last_ts": "2026-11-28T19:25:43.670Z",
+    "marked_at": null,
+    "output": 77404,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 129
+  },
   "0a56b14a-2c1d-4332-b85f-272e558d258d.jsonl": {
     "by_model": {
       "claude-opus-5-5": {
