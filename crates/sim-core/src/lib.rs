@@ -902,6 +902,11 @@ fn tend_hunger(ecs: &mut EcsWorld) {
         if hunger < EAT_AT {
             continue;
         }
+        // 13.10 review (Wolf, D1 (a)): an arrival looks for no meal until its walk-in ends, as
+        // `release_claim` would end the walk-in where he ate. His hunger still rises.
+        if ecs.entity(entity).contains::<Arriving>() {
+            continue;
+        }
         let held = ecs
             .get::<CurrentJob>(entity)
             .and_then(|current| current.0)
@@ -10990,6 +10995,45 @@ mod tests {
     fn every_arrival_ends_its_walk_through_terrain_churn() {
         let (targets, ended) = first_group(true);
         assert_walks_ended_near_targets(&targets, &ended);
+    }
+
+    // 13.10 review (Wolf, D1 (a)): an arrival hungry on its way in looks for no meal until its
+    // walk-in ends, then eats. Before, a meal near the map edge ended the walk-in where he ate.
+    // The fixture is the 13.8 first group as it walks in, every arrival at `EAT_AT`.
+    #[test]
+    fn a_hungry_arrival_walks_in_before_he_eats() {
+        let mut world =
+            World::generate_with_arrivals(super::DEFAULT_SEED, Dims::DEFAULT, 5).with_hunger();
+        step_to(&mut world, super::ARRIVAL_PERIOD);
+        world.ecs.resource_mut::<super::Arrivals>().0 = false;
+        let targets = arrival_targets(&mut world);
+        assert!(targets.len() >= 5, "the group is {} dwarves", targets.len());
+        for (_, hunger) in world
+            .ecs
+            .query::<(&super::Id, &mut super::Hunger)>()
+            .iter_mut(&mut world.ecs)
+            .filter(|(id, _)| targets.contains_key(id))
+        {
+            hunger.into_inner().0 = super::EAT_AT;
+        }
+        let start = world.tick();
+        let mut ended = BTreeMap::new();
+        let mut fed = BTreeSet::new();
+        while fed.len() < targets.len() && world.tick() < start + 6_000 {
+            let walking = arrival_targets(&mut world);
+            for id in targets.keys().filter(|id| !walking.contains_key(id)) {
+                let pos = world.dwarves().into_iter().find(|d| d.0 == *id).unwrap().1;
+                ended.entry(*id).or_insert(pos);
+            }
+            for (id, hunger) in world.hunger() {
+                if targets.contains_key(&id) && hunger < super::EAT_AT {
+                    fed.insert(id);
+                }
+            }
+            world.step();
+        }
+        assert_walks_ended_near_targets(&targets, &ended);
+        assert_eq!(fed.len(), targets.len(), "an arrival never ate once in");
     }
 
     // 13.8 AC 3 (iii): the embark crew cannot dig, so the dig near the camp is taken by an
