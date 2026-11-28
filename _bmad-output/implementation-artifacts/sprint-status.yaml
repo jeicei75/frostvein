@@ -2913,6 +2913,8 @@ development_status:
   # bush. Self-restocking filed #246 (route:undecided). NEXT: ASK implementer.
   # DEV DONE 2026-11-26 (Opus direct): full gate GREEN at 1b0b00b4 (2,189 s); 42-row table all killed; 20 re-pointed
   # older rows re-run, all killed; bench eaten=32 food=25 miserable=0. NEXT: seat run (AC 12) + code review.
+  # REVIEW r1 2026-11-28: 8 patches, 7 deferred. PATCH PASS 2026-11-28 (Opus direct): all 8 landed 698e0e47..e0227763,
+  # rows 43-48 killed, full gate GREEN at e0227763 (2,230 s). Stays in-progress: AC 12 seat unrun. NEXT: round-2 review, seat.
   13-11-idle-at-the-fire: backlog
   # 13.11 carries #227 too (13.6 run 2, Wolf 2026-11-01): idle dwarves never move from crew ~50 up (wander home = camp,
   # WANDER_RADIUS 3); re-take 13.6's AC 8 NFR12 baseline once idle dwarves wander.
