@@ -6610,6 +6610,64 @@ fn a_bush_marked_while_its_eater_walks_to_it_is_not_eaten() {
     assert_eq!(forage_marks(&world), vec![marked], "and keeps its mark");
 }
 
+/// AC 3, 13.10 review round 2: a save loaded at a bush meal's last work tick, its bush marked, does
+/// not eat the marked bush. The fixture is the state a save from before the mid-meal-mark fix (or a
+/// hand edit) holds: the `EatPlant` still stands on a marked bush, so only the completion can refuse
+/// it. The same save unmarked eats on the first tick (the positive control).
+#[test]
+fn a_save_loaded_at_a_marked_bush_meals_last_work_tick_does_not_eat_the_bush() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let mut world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    let working = |w: &World| {
+        let progress = w
+            .to_save()
+            .dwarves
+            .into_iter()
+            .find(|dwarf| dwarf.id == eater.0)
+            .expect("the eater")
+            .work_progress;
+        holds(w, eater, |kind| kind == JobKind::EatPlant).is_some() && progress > 0
+    };
+    step_until(&mut world, 1500, "the eater eats at a bush", working);
+    let bush = holds(&world, eater, |kind| kind == JobKind::EatPlant)
+        .expect("a bush meal")
+        .target;
+    let mut save = world.to_save();
+    save.dwarves
+        .iter_mut()
+        .find(|dwarf| dwarf.id == eater.0)
+        .expect("the eater")
+        .work_progress = sim_core::EAT_WORK_TICKS;
+
+    let mut unmarked = World::from_save(save.clone());
+    unmarked.step();
+    assert_eq!(
+        hunger_of(&unmarked, eater),
+        0,
+        "unmarked, the meal completes"
+    );
+    assert_eq!(ripe(&unmarked, bush), Some(false), "and the bush regrows");
+
+    save.designations.push((bush, DesignationKind::Forage));
+    let mut marked = World::from_save(save);
+    marked.step();
+    assert!(
+        hunger_of(&marked, eater) > 0,
+        "marked, the meal does not feed him"
+    );
+    assert_eq!(
+        ripe(&marked, bush),
+        Some(true),
+        "the marked bush stands ripe"
+    );
+    assert_eq!(forage_marks(&marked), vec![bush], "and keeps its mark");
+}
+
 /// AC 1: a carrier is not interrupted until his hands are empty: a forager carrying his load
 /// delivers it first, then eats it, and the eaten-out load is gone.
 #[test]

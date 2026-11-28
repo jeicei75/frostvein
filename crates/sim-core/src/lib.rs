@@ -3387,7 +3387,10 @@ fn execute_jobs(ecs: &mut EcsWorld) {
         }
         if job.kind == JobKind::EatPlant {
             let tick = ecs.resource::<Tick>().0;
-            let ate = {
+            // 13.10 review round 2: a marked bush is the player's, as in `retire_meals`, so a save
+            // loaded at a marked bush meal's last work tick does not eat it.
+            let marked = ecs.resource::<Designations>().0.contains_key(&job.target);
+            let ate = !marked && {
                 let mut plants = ecs.resource_mut::<Plants>();
                 let ripe = plants
                     .by_pos

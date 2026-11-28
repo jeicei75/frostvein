@@ -392,3 +392,11 @@ anchor = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so it shows
 assert s.count(counts) == 1 and s.count(anchor) == 1
 p.write_text(s.replace(counts, '').replace(anchor, counts + anchor))
 PY
+
+mutation "49 a marked bush meal completes from a loaded save (review round 2, AC 3)" sim-core a_save_loaded_at_a_marked_bush_meals_last_work_tick_does_not_eat_the_bush <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '            let ate = !marked && {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            let ate = {\n'))
+PY
