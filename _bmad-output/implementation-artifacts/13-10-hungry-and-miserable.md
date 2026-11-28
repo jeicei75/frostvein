@@ -450,7 +450,7 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
   - 11 of 12 rows are within floor.
   - `two-hundred-on-256` reads 4.932 to 5.076 ms, **+2.9% BEYOND FLOOR** (control +1.2%, floors 1.5/0.8/1.2%), with hunger OFF.
   - The off path adds only `retire_meals`' scan of the jobs and `claim_jobs`' scan for miserable dwarves, each microseconds against a 5 ms tick. +2.9% is near 2× the control, which is weak evidence between two builds (memory: cross-build-layout-noise, identical code read 3–6%). It is recorded, not chased further. Review may rule otherwise.
-- **AC 9, HEAD-only rows** (`tick-bench-head-only-hunger-on-off.txt`, one build, 5 interleaved pairs): hunger on 5.175 ms against off 5.111 ms, **+1.3%** for the need at crew 200.
+- **AC 9, HEAD-only rows, PRE-PATCH** (`tick-bench-head-only-hunger-on-off.txt`, one build at `cd2d3bce`, 5 interleaved pairs): hunger on 5.175 ms against off 5.111 ms, **+1.3%** for the need at crew 200. Measured before `230b3c43` (the review patch pass's hunger-off skips) changed the off path, and not re-run (review round 2).
 
 ### Completion Notes List
 
