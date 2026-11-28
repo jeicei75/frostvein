@@ -954,6 +954,10 @@ fn tend_hunger(ecs: &mut EcsWorld) {
 /// in the tick, and after every rect command (a removed stockpile, a mark), so a save never holds a
 /// meal job without its eater or its food (simd's load refusals).
 fn retire_meals(ecs: &mut EcsWorld) {
+    // 13.10 review: no meal stands with hunger off (simd refuses one in a save), so skip the scan.
+    if !ecs.resource::<HungerOn>().0 {
+        return;
+    }
     let meals: Vec<Job> = ecs
         .resource::<Jobs>()
         .iter()
@@ -1011,15 +1015,20 @@ fn claim_jobs(
     mut jobs: ResMut<Jobs>,
     stones: Query<(&Id, &Pos), With<Item>>,
     emitters: Query<&Pos, With<Emitter>>,
+    hunger_on: Res<HungerOn>,
     hungers: Query<(&Id, &Hunger)>,
     mut dwarves: Query<(Entity, &Id, &Pos, &mut CurrentJob, &Carrying, &Profession)>,
 ) {
-    // 13.10: a miserable dwarf claims no trade job (empty while the hunger setting is off).
-    let wretched: BTreeSet<Id> = hungers
-        .iter()
-        .filter(|(_, hunger)| miserable(hunger.0))
-        .map(|(id, _)| *id)
-        .collect();
+    // 13.10: a miserable dwarf claims no trade job. Not built while the hunger setting is off.
+    let wretched: BTreeSet<Id> = if hunger_on.0 {
+        hungers
+            .iter()
+            .filter(|(_, hunger)| miserable(hunger.0))
+            .map(|(id, _)| *id)
+            .collect()
+    } else {
+        BTreeSet::new()
+    };
     let mut dwarves: Vec<_> = dwarves.iter_mut().collect();
     dwarves.sort_by_key(|(_, id, _, _, _, _)| **id);
     let mut claimed: BTreeSet<_> = dwarves
