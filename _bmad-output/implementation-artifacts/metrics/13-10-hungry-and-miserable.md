@@ -12,3 +12,4 @@ New columns are APPENDED, never inserted, so rows written before a column existe
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | create | claude | claude-opus-5-5 | 237 | 504 | 1,022,761 | 26,077,216 | 221,399 | 27,321,880 | $14.76 | `0eec0f9b-89db-44c4-92d6-f51e5bc05adc.jsonl` | 2026-11-26 06:28 UTC · rates 2026-08-31 | 21 | — |
 | dev | claude | claude-opus-5-5 | 404 | 828 | 939,183 | 123,531,122 | 424,850 | 124,895,983 | $37.90 | `0eec0f9b-89db-44c4-92d6-f51e5bc05adc.jsonl` | 2026-11-26 10:08 UTC · rates 2026-08-31 | 215 | — |
+| review | claude | claude-opus-5-5, claude-sonnet-5-5 | 364 | 756 | 1,350,190 | 40,314,433 | 305,553 | 41,970,932 | $20.89 | `2c8d73d3-fef3-43f8-ac4f-8a2120318469.jsonl` | 2026-11-28 08:28 UTC · rates 2026-08-31 | 31 | — |

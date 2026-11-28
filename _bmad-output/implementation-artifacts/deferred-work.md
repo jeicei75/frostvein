@@ -2854,3 +2854,13 @@ story) and #194 (`route:undecided`); they are not repeated here.
 ## Deferred from: code review round 2 of 13-9-forage (2026-11-25)
 
 - **The simd load validator's `forage_trip` excuse does not check the carrier's profession** (`crates/simd/src/main.rs:942`; edge, read). A Miner or Woodcutter carrying berries while holding a Forage job is accepted. Hand-edit only: `set_profession` releases the claim, so the sim cannot write it, and the Forage-job arm has no profession check either. Pre-existing gap.
+
+## Deferred from: code review of 13-10-hungry-and-miserable (2026-11-28)
+
+- **The tui roster at 80 columns hides the need word past the second dwarf** (`crates/tui/src/view.rs:559-590`; edge+feature, RAN). Pre-existing roster truncation, #230. The need word adds 7–10 characters a dwarf. The status counts still show.
+- **Every delta carries `hungry` and `miserable` for every dwarf, every tick, on hunger-off worlds too** (`crates/simd/src/bridge.rs:241-250`; edge, read). The delta resends every entity every tick by design. About 34 B a dwarf a tick, not measured.
+- **The gui misery line is silent for a dwarf already miserable when first seen, or after a Load** (`crates/gui/src/ingest.rs:1884-1900`; edge, read). Q5 asks for a line at each change, and a first sight is not a change.
+- **An `Eat` job's saved `target` cell is only bounds-checked against its item** (`crates/simd/src/main.rs:1417-1427`; edge, read). A hand-edited save only. Only the displayed job target is wrong.
+- **`find_meal` is costly per hungry dwarf** (`crates/sim-core/src/lib.rs:788-875`; blind, read). `item_entity` scans every entity once per stored item. With no stored food, `cells_of` runs for every ripe unmarked bush. Measured +1.3% at 200 dwarves, hunger on against off. Revisit if the bench grows.
+- **A miserable dwarf on a crowded tui cell loses the cold colour** (`crates/tui/src/view.rs:443`; feature, read). Pre-existing: `crowd_cell` wins.
+- **A frozen carrier can never be released by misery** (`crates/sim-core/src/lib.rs:912-919`; feature, RAN). The carry exemption waits on a carry that, for seat-slow's Bifur (stone 138, job 128), never ends. Pre-existing frozen carrier (memory `stuck-tunnel-seat-confirmed`).
