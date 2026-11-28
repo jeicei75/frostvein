@@ -1,0 +1,43 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 36 a miserable dwarf keeps his tunic (AC 7, Q6) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (221824) panicked at crates/tui/src/view.rs:1481:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+
+=== 37 the status line ignores misery (AC 10, RED) ===
+thread 'the_status_line_counts_a_dwarf_turning_miserable_under_no_color' (222573) panicked at crates/tui/tests/client.rs:2256:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.59s
+
+=== 38 the roster names no need (AC 7, Q6) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (223345) panicked at crates/tui/src/view.rs:1490:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+
+=== 48 the counts come before a refusal (review D2) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (224037) panicked at crates/tui/src/view.rs:1513:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+
+=== 49 a marked bush meal completes from a loaded save (review round 2, AC 3) ===
+thread 'a_save_loaded_at_a_marked_bush_meals_last_work_tick_does_not_eat_the_bush' (224848) panicked at crates/sim-core/tests/scenario.rs:6659:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 117 filtered out; finished in 0.02s
+
+=== 50 a hunger-off world reports its needs (review round 2) ===
+thread 'bridge::tests::a_hunger_off_world_reports_neither_need' (226288) panicked at crates/simd/src/bridge.rs:632:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 50 filtered out; finished in 0.01s
+
+=== 51 the counts show only while someone is hungry (review round 2, Wolf (b)) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (227241) panicked at crates/tui/src/view.rs:1525:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+
+================ MUTATION RESULTS ================
+36 a miserable dwarf keeps his tunic (AC 7, Q6)              KILLED
+37 the status line ignores misery (AC 10, RED)               KILLED
+38 the roster names no need (AC 7, Q6)                       KILLED
+48 the counts come before a refusal (review D2)              KILLED
+49 a marked bush meal completes from a loaded save (review round 2, AC 3) KILLED
+50 a hunger-off world reports its needs (review round 2)     KILLED
+51 the counts show only while someone is hungry (review round 2, Wolf (b)) KILLED
+
+All mutations killed.
