@@ -950,9 +950,9 @@ fn tend_hunger(ecs: &mut EcsWorld) {
 }
 
 /// 13.10: a meal job ends with its meal, or here: when nobody holds it, or its food is gone (an
-/// item no longer a stored berries item, a bush lost or not ripe). Its holder lets go. Last in the
-/// tick, and after a stockpile is removed, so a save never holds a meal job without its eater or
-/// its food (simd's load refusals).
+/// item no longer a stored berries item, a bush lost, not ripe or marked). Its holder lets go. Last
+/// in the tick, and after every rect command (a removed stockpile, a mark), so a save never holds a
+/// meal job without its eater or its food (simd's load refusals).
 fn retire_meals(ecs: &mut EcsWorld) {
     let meals: Vec<Job> = ecs
         .resource::<Jobs>()
@@ -978,11 +978,14 @@ fn retire_meals(ecs: &mut EcsWorld) {
                         .and_then(|entity| ecs.get::<Item>(entity))
                         .is_some_and(|kind| kind.0 == ItemKind::Berries)
             }
-            _ => ecs
-                .resource::<Plants>()
-                .by_pos
-                .get(&job.target)
-                .is_some_and(|plant| tick >= plant.ripe_at),
+            // 13.10 review: a bush marked after its eater set out is the player's, not food.
+            _ => {
+                ecs.resource::<Plants>()
+                    .by_pos
+                    .get(&job.target)
+                    .is_some_and(|plant| tick >= plant.ripe_at)
+                    && !ecs.resource::<Designations>().0.contains_key(&job.target)
+            }
         };
         let holder = holders.get(&job.id).copied();
         if food && holder.is_some() {
@@ -4788,8 +4791,8 @@ impl World {
                 unreachable!("dispatched before the rect prelude")
             }
         }
-        // 13.10: berries a removed stockpile leaves are no meal, and a save taken now must not
-        // hold one. Nothing to do without a meal under way.
+        // 13.10: berries a removed stockpile leaves, or a bush just marked, are no meal, and a
+        // save taken now must not hold one. Nothing to do without a meal under way.
         retire_meals(&mut self.ecs);
         None
     }

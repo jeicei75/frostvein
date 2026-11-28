@@ -6567,6 +6567,49 @@ fn with_no_stored_food_a_hungry_dwarf_eats_an_unmarked_bush_and_never_a_marked_o
     );
 }
 
+/// AC 3, 13.10 review: a bush marked AFTER a dwarf set out to eat it is not eaten either. The
+/// fixture is the world the old code got wrong: the eater already holds his `EatPlant` on the
+/// bush when the mark lands. He lets go at the mark and eats another bush.
+#[test]
+fn a_bush_marked_while_its_eater_walks_to_it_is_not_eaten() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let mut world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    step_until(&mut world, 40, "the eater sets out for a bush", |w| {
+        holds(w, eater, |kind| kind == JobKind::EatPlant).is_some()
+    });
+    let marked = holds(&world, eater, |kind| kind == JobKind::EatPlant)
+        .expect("a bush meal")
+        .target;
+    assert_eq!(
+        mark_forage(&mut world, marked),
+        None,
+        "the mark is accepted"
+    );
+    assert!(
+        holds(&world, eater, |kind| kind == JobKind::EatPlant).is_none(),
+        "the mark ends his meal at once"
+    );
+    step_until(&mut world, 1500, "the eater eats elsewhere", |w| {
+        assert!(
+            holds(w, eater, |kind| kind == JobKind::EatPlant)
+                .is_none_or(|job| job.target != marked),
+            "the marked bush is never his meal again"
+        );
+        hunger_of(w, eater) == 0
+    });
+    assert_eq!(
+        ripe(&world, marked),
+        Some(true),
+        "the marked bush stands ripe"
+    );
+    assert_eq!(forage_marks(&world), vec![marked], "and keeps its mark");
+}
+
 /// AC 1: a carrier is not interrupted until his hands are empty: a forager carrying his load
 /// delivers it first, then eats it, and the eaten-out load is gone.
 #[test]
