@@ -2864,3 +2864,8 @@ story) and #194 (`route:undecided`); they are not repeated here.
 - **`find_meal` is costly per hungry dwarf** (`crates/sim-core/src/lib.rs:788-875`; blind, read). `item_entity` scans every entity once per stored item. With no stored food, `cells_of` runs for every ripe unmarked bush. Measured +1.3% at 200 dwarves, hunger on against off. Revisit if the bench grows.
 - **A miserable dwarf on a crowded tui cell loses the cold colour** (`crates/tui/src/view.rs:443`; feature, read). Pre-existing: `crowd_cell` wins.
 - **A frozen carrier can never be released by misery** (`crates/sim-core/src/lib.rs:912-919`; feature, RAN). The carry exemption waits on a carry that, for seat-slow's Bifur (stone 138, job 128), never ends. Pre-existing frozen carrier (memory `stuck-tunnel-seat-confirmed`).
+
+## Deferred from: code review round 2 of 13-10-hungry-and-miserable (2026-11-28)
+
+- **Four of five designate refusals clip on the tui status line at 80 columns** (`crates/tui/src/view.rs:529-537`; edge, RAN). With the 44-character prefix, the dig, forage, cut and channel refusals lose their cause text ("or the mark limit is reached"). Only the stockpile and trade refusals fit. Pre-existing, before 13.10.
+- **COVERAGE HOLE: round 2's Feature Auditor was stopped before it reported.** No live re-drive of the patches (arrivals to t9000, a mark during a meal, a hunger-off Load, the card walk) ran in round 2. The seat run (AC 12) is the remaining live check.
