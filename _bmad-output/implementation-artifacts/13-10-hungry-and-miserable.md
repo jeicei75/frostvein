@@ -444,6 +444,7 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
   - Also 12-12 1 and 3-1 ×2. Their text was kept unchanged by spelling my new code around them.
 - **Fast-tier catch:** the first status line (`dwarves N  hungry H  miserable M  N up`, always shown) pushed three refusal texts past the 80-column test terminal (tui `client.rs` refusal tests).
   - Now the counts show only while someone is hungry, appended after `N up`. The original format string and its three pins are unchanged.
+  - Superseded in the round-2 patch pass (Wolf (b)): the counts are always shown again, after any refusal (D2), so they never push one off. A hunger-off world reports no needs (simd sends neither flag) and shows no counts.
 
 - **AC 9, bench delta** (`13-10-signoff/tick-bench-main-1b0b00b4.txt`, `RUNS=5`, main `0465969f` vs HEAD `1b0b00b4`, the bench row on main's copy of the file):
   - 11 of 12 rows are within floor.
@@ -467,7 +468,7 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
   - 64 `Entity` literals were patched by a compile-error-driven script.
 - **tui (Task 5).**
   - A miserable named dwarf is drawn in `MISERY_COLOUR`. The roster adds the need after the trade, through the shared `client_core::need_text`.
-  - The status line adds `hungry H  miserable M` only while someone is hungry, appended after `N up`. Always showing the counts truncated refusal text at 80 columns.
+  - The status line always ends `hungry H  miserable M` (Q6's draft, Wolf (b) at review round 2), after `N up` and after any refusal (D2), so the counts never push a refusal off. A hunger-off world shows no counts: simd sends neither flag for its dwarves.
 - **gui (Task 6).** `slump_miserable_dwarf` runs after `nudge_dwarf_for_cut` and composes with it. The selection panel names the need. `gui dwarf N miserable on|off` prints at each change.
 - **Instruments (Task 7).**
   - The end line adds `eaten=`, `hungry=` and `miserable=`. A meal is a hunger falling to 0, and a bush meal is taken off `foraged=`.
@@ -495,6 +496,6 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
 |---|---|
 | 2026-11-26 | Created (claude-opus-5-5) from epics.md 13.10, on `main` `0465969f`. Baseline bench line re-read live (Found B). Task 0 Q1–Q7 open for Wolf. |
 | 2026-11-26 | Task 0 ruled by Wolf. Q1, Q2, Q3, Q5, Q6 (a). Q4 (a), widened: "they should find food and eat if there are some available". Q7 (a): "should dwarves just find food if nothing is in storage? Can be also later AI functionality". One food rule now covers every hungry dwarf: stored berries first, else the nearest unmarked ripe bush. Amended Q2, Q7, AC 1, 3, 6 (two `EatPlant` on one bush), 12, Tasks 2 and 10 (NEW `no-food.save` for the seat's misery half), and the Dev Notes. Self-restocking filed as #246 (route:undecided). |
-| 2026-11-26 | Dev (claude-opus-5-5, Opus direct). Tasks 0–10 done: sim, validator, wire, both clients, instruments, bench, 42-row mutation table (all killed after one added test), 20 re-pointed older rows re-run (all killed), seat card. Two deviations: meals are retired at the end of the tick (and after rect commands), not at its start, so no sim-written save can hold one the validator refuses; and the tui status line shows `hungry H  miserable M` only while someone is hungry, after `N up`, not always after `dwarves N` as Q6's draft had it (added at the 2026-11-28 review). Task 11 (full gate) pending. |
+| 2026-11-26 | Dev (claude-opus-5-5, Opus direct). Tasks 0–10 done: sim, validator, wire, both clients, instruments, bench, 42-row mutation table (all killed after one added test), 20 re-pointed older rows re-run (all killed), seat card. One deviation: meals are retired at the end of the tick (and after rect commands), not at its start, so no sim-written save can hold one the validator refuses. Task 11 (full gate) pending. |
 | 2026-11-26 | Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `1b0b00b4` (2,189 s, exit 0; pixel guards included: hunger in the fresh game moved none), `13-10-signoff/gate-full.txt`. Status → review. The seat sitting (AC 12) is Wolf's. |
 | 2026-11-28 | Review patch pass (claude-opus-5-5, Opus direct, fresh session). All 8 `[Review][Patch]` items landed, `698e0e47`..`e0227763`: D1 (an arrival eats only once its walk-in ends), D2 (the tui refusal before the counts), the mid-meal mark (`retire_meals` ends a bush meal at a designation), HungerOn skips in `retire_meals` and `claim_jobs`, simd refusing a meal on a hunger-off world, the wire literal, the seat card, and the second deviation. Closure table under Review Findings. Mutation rows 43–48 all KILLED. AC 9 re-run: 256 +1.5% within floor (was +2.9% beyond). Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `e0227763` (2,230 s, exit 0). AC 12 (the seat) is still open. |

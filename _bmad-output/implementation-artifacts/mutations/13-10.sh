@@ -387,8 +387,8 @@ PY
 mutation "48 the counts come before a refusal (review D2)" tui a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs <<'PY'
 import pathlib
 p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
-counts = '        // Only while someone is hungry.\n        if hungry > 0 {\n            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));\n        }\n'
-anchor = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so it shows whole and the counts clip.\n'
+counts = '        // 13.10 review round 2 (Wolf, (b)): always, on a world that reports needs. A hunger-off\n        // world reports none (simd sends neither flag), so its line carries no counts.\n        if mirror.entities().any(|entity| entity.hungry.is_some()) {\n            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));\n        }\n'
+anchor = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so the counts never push it off.\n'
 assert s.count(counts) == 1 and s.count(anchor) == 1
 p.write_text(s.replace(counts, '').replace(anchor, counts + anchor))
 PY
@@ -399,4 +399,20 @@ p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 old = '            let ate = !marked && {\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '            let ate = {\n'))
+PY
+
+mutation "50 a hunger-off world reports its needs (review round 2)" simd a_hunger_off_world_reports_neither_need <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/bridge.rs'); s = p.read_text()
+old = '    let (hungry, miserable) = if world.hunger_on() {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    let (hungry, miserable) = if true {\n'))
+PY
+
+mutation "51 the counts show only while someone is hungry (review round 2, Wolf (b))" tui a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs <<'PY'
+import pathlib
+p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
+old = '        if mirror.entities().any(|entity| entity.hungry.is_some()) {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if hungry > 0 {\n'))
 PY

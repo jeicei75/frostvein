@@ -526,13 +526,14 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
             mirror.dims().z.saturating_sub(1),
             dwarves
         );
-        // 13.10 review (Wolf, D2 (a)): the refusal first, so it shows whole and the counts clip.
+        // 13.10 review (Wolf, D2 (a)): the refusal first, so the counts never push it off.
         if let Some(refusal) = &state.refusal {
             status.push_str("  ");
             status.push_str(client_core::refusal_text(refusal));
         }
-        // Only while someone is hungry.
-        if hungry > 0 {
+        // 13.10 review round 2 (Wolf, (b)): always, on a world that reports needs. A hunger-off
+        // world reports none (simd sends neither flag), so its line carries no counts.
+        if mirror.entities().any(|entity| entity.hungry.is_some()) {
             status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));
         }
         status
@@ -1513,6 +1514,24 @@ mod tests {
             status.ends_with("N up  stockpile refused: no valid cells  hungr"),
             "{status:?}"
         );
+
+        // 13.10 review round 2 (Wolf, (b)): a fed crew still shows its counts, and a world that
+        // reports no needs (hunger off: simd sends neither flag) shows none.
+        for entity in &mut snapshot.entities {
+            (entity.hungry, entity.miserable) = (Some(false), Some(false));
+        }
+        let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 80, 6);
+        let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
+        assert_eq!(
+            status.trim_end(),
+            "tick 0  normal  z 1/2  dwarves 3  N up  hungry 0  miserable 0"
+        );
+        for entity in &mut snapshot.entities {
+            (entity.hungry, entity.miserable) = (None, None);
+        }
+        let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 80, 6);
+        let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
+        assert_eq!(status.trim_end(), "tick 0  normal  z 1/2  dwarves 3  N up");
     }
 
     /// 12.2 (Wolf at the seat): a named dwarf is `☻` in his tunic colour, carrying or not, so the

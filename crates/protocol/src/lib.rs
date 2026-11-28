@@ -268,7 +268,8 @@ pub struct Entity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carrying: Option<u32>,
     /// 13.10: a dwarf's need, read by the sim: hungry from `EAT_AT`, miserable from `MISERABLE_AT`.
-    /// Every dwarf carries `Some`; a torch or the campfire carries neither.
+    /// Every dwarf carries `Some` on a hunger-on world; a hunger-off world's dwarves, a torch and the
+    /// campfire carry neither.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hungry: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -24,8 +24,8 @@ The look, plain (your Q5 and Q6 rulings):
   pops on and off with no ease. Click him and the panel reads `miner miserable` (or `miner hungry`). The gui's
   terminal prints `gui dwarf N miserable on` / `off` at each change.
 - **tui:** a miserable dwarf's `☻` turns cold grey-blue instead of his tunic colour, and a hungry one keeps his
-  tunic. The roster adds `hungry` or `miserable` after the trade. While anyone is hungry, the status line adds
-  `hungry H  miserable M`, after any refusal, so a refusal always shows whole.
+  tunic. The roster adds `hungry` or `miserable` after the trade. The status line always ends
+  `hungry H  miserable M`, after any refusal, so the counts never push a refusal off.
 
 ## Run 1: the fresh game (hungry dwarves eat)
 

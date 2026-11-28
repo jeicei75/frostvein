@@ -203,8 +203,13 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
     let jobs = world.jobs();
     let carrying = world.carrying();
     let clearing = world.clearing();
-    let hungry = world.hungry();
-    let miserable = world.miserable();
+    // 13.10 review round 2: a hunger-off world reports no needs, so a client can tell it from a
+    // fed crew.
+    let (hungry, miserable) = if world.hunger_on() {
+        (world.hungry(), world.miserable())
+    } else {
+        (Vec::new(), Vec::new())
+    };
     world
         .dwarves()
         .into_iter()
@@ -607,6 +612,29 @@ mod tests {
                 .filter(|entity| entity.kind != protocol::EntityKind::Dwarf)
                 .all(|entity| entity.hungry.is_none() && entity.miserable.is_none())
         );
+    }
+
+    /// 13.10 review round 2: a hunger-off world reports no needs, so a client can tell it from a
+    /// fed crew (the tui then shows no counts). The same save with hunger on reports them.
+    #[test]
+    fn a_hunger_off_world_reports_neither_need() {
+        let save = sim_core::World::generate(42, sim_core::Dims::DEFAULT).to_save();
+        assert!(!save.hunger);
+        let needs = |world: &sim_core::World| -> Vec<(Option<bool>, Option<bool>)> {
+            snapshot(world, protocol::Speed::Normal)
+                .entities
+                .iter()
+                .filter(|entity| entity.kind == protocol::EntityKind::Dwarf)
+                .map(|entity| (entity.hungry, entity.miserable))
+                .collect()
+        };
+        let off = sim_core::World::from_save(save.clone());
+        assert_eq!(needs(&off), vec![(None, None); 5]);
+        let on = sim_core::World::from_save(sim_core::SaveState {
+            hunger: true,
+            ..save
+        });
+        assert_eq!(needs(&on), vec![(Some(false), Some(false)); 5]);
     }
 
     #[test]

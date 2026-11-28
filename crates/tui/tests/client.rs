@@ -2248,7 +2248,7 @@ fn the_status_line_counts_a_dwarf_turning_miserable_under_no_color() {
         .collect();
     assert_eq!(frames.len(), 4, "{frames:?}");
     assert!(
-        frames[0].contains("dwarves 1") && !frames[0].contains("miserable"),
+        frames[0].contains("dwarves 1  N up  hungry 0  miserable 0"),
         "{}",
         frames[0]
     );
