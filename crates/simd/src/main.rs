@@ -784,6 +784,15 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
             if !seen_job_ids.insert(job.id) {
                 bail!("save reuses job id {}", job.id.0);
             }
+            // 13.10 review: with hunger off nothing tends a meal, so one would be eaten silently.
+            if !save.hunger
+                && matches!(
+                    job.kind,
+                    sim_core::JobKind::Eat { .. } | sim_core::JobKind::EatPlant
+                )
+            {
+                bail!("save meal job {} on a world with hunger off", job.id.0);
+            }
             match job.kind {
                 sim_core::JobKind::Dig | sim_core::JobKind::Channel | sim_core::JobKind::Cut => {
                     if !seen_job_targets.insert(job.target) {

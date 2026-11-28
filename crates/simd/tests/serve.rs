@@ -2052,6 +2052,25 @@ fn hunger_on_a_world_with_hunger_off_save_is_logged_and_the_daemon_keeps_ticking
     );
 }
 
+/// 13.10 review: a meal on a world with hunger off is refused, of either kind. The fixture is a
+/// sim-written mid-meal save turned off with every hunger at 0, which loaded before and was then
+/// eaten with no meal counted; `the_live_load_takes_a_save_holding_a_meal_of_either_kind` is its
+/// positive control.
+#[test]
+fn a_meal_on_a_world_with_hunger_off_save_is_logged_and_the_daemon_keeps_ticking() {
+    for stored in [true, false] {
+        let (mut state, job) = meal_save(stored);
+        state.hunger = false;
+        for dwarf in &mut state.dwarves {
+            dwarf.hunger = 0;
+        }
+        assert_save_is_rejected_without_stopping_ticks(
+            state,
+            &format!("save meal job {} on a world with hunger off", job.id.0),
+        );
+    }
+}
+
 /// 13.9 AC 8, positive control (13.6 #226's lesson: the validator can be tighter than the sim):
 /// the live Load takes a save holding plants, forage marks and a Forage job, and no item.
 #[test]
