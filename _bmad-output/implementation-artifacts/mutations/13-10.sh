@@ -339,3 +339,56 @@ old = '        } else {\n            transform.rotation = rest;\n        }\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '        }\n'))
 PY
+
+# ---- 13.10 review patch pass (2026-11-28): one row per new test. The two HungerOn skips (retire_meals,
+# claim_jobs' misery set) change cost only, not behaviour, so no test can kill a row on them. AC 9's
+# tick-bench re-run is their evidence.
+
+mutation "43 an arrival eats on his way in (review D1)" sim-core a_hungry_arrival_walks_in_before_he_eats <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        if ecs.entity(entity).contains::<Arriving>() {\n            continue;\n        }\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "44 a bush marked mid-walk is still eaten (review, AC 3)" sim-core a_bush_marked_while_its_eater_walks_to_it_is_not_eaten <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    && !ecs.resource::<Designations>().0.contains_key(&job.target)\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "45 a meal on a hunger-off world loads (review, AC 6)" simd a_meal_on_a_world_with_hunger_off_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
+old = '            if !save.hunger\n                && matches!(\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            if false\n                && matches!(\n'))
+PY
+
+mutation "46 hungry is renamed on the wire (review, AC 7)" protocol a_dwarfs_needs_are_literal_on_the_wire <<'PY'
+import pathlib
+p = pathlib.Path('crates/protocol/src/lib.rs'); s = p.read_text()
+old = '    pub hungry: Option<bool>,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    #[serde(rename = "hunger")]\n    pub hungry: Option<bool>,\n'))
+PY
+
+mutation "47 miserable is renamed on the wire (review, AC 7)" protocol a_dwarfs_needs_are_literal_on_the_wire <<'PY'
+import pathlib
+p = pathlib.Path('crates/protocol/src/lib.rs'); s = p.read_text()
+old = '    pub miserable: Option<bool>,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    #[serde(rename = "misery")]\n    pub miserable: Option<bool>,\n'))
+PY
+
+mutation "48 the counts come before a refusal (review D2)" tui a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs <<'PY'
+import pathlib
+p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
+counts = '        // Only while someone is hungry.\n        if hungry > 0 {\n            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));\n        }\n'
+anchor = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so it shows whole and the counts clip.\n'
+assert s.count(counts) == 1 and s.count(anchor) == 1
+p.write_text(s.replace(counts, '').replace(anchor, counts + anchor))
+PY
