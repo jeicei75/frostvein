@@ -25,7 +25,7 @@ The look, plain (your Q5 and Q6 rulings):
   terminal prints `gui dwarf N miserable on` / `off` at each change.
 - **tui:** a miserable dwarf's `☻` turns cold grey-blue instead of his tunic colour, and a hungry one keeps his
   tunic. The roster adds `hungry` or `miserable` after the trade. While anyone is hungry, the status line adds
-  `hungry H  miserable M`.
+  `hungry H  miserable M`, after any refusal, so a refusal always shows whole.
 
 ## Run 1: the fresh game (hungry dwarves eat)
 
@@ -40,9 +40,11 @@ target/release/simd 7451
 .\scripts\launch-gui.ps1 -GuiArgs @('--subdiv','4','--perf-log','D:\Workspace\frostvein\.bin\13-10-seat-fresh.csv')
 ```
 
-1. Make a pile near the camp (key 3). Mark nothing else yet.
+1. Make a pile near the camp (key 3), and drag a dig (key 1) over a patch of ground beside it, so the miners have
+   work to leave. Mark no bushes yet.
 2. Speed up to fast4x. Within about a minute every dwarf turns hungry one by one. Each walks to a ripe
-   bush, stands there a moment, and goes back. That bush loses its berries and regrows about 15 s later.
+   bush, stands there a moment, and goes back to his work. A miner digs, eats, and digs again. A dwarf carrying a
+   stone sets it down first. That bush loses its berries and regrows about 15 s later.
 3. Press 6 and drag over a few ripe bushes near the pile. Haulers carry the berries to the pile. When the next
    dwarves get hungry, they eat at the pile instead, and the load shrinks and then goes.
 
@@ -59,7 +61,9 @@ target/release/simd 7451 --scenario _bmad-output/implementation-artifacts/13-10-
 
 The world is your 12.12 seat-slow save with no bushes and no berries. Its five dwarves are a few hundred ticks short
 of miserable. It runs at fast4x once the gui connects. Within about 3 to 11 s each dwarf turns miserable, one at a
-time: he leans forward, stops his work, and stays that way. There is nothing to eat.
+time: he leans forward and stays that way. There is nothing to eat. Only Ori and Frar, the two haulers, have work to
+stop: they drop their hauls. Nain and Dori have no work in this save from the start. Bifur keeps the stone he carries:
+he is the known frozen carrier (13.4), and hunger never interrupts a carry.
 
 The perf logs sit beside 13.9's seat reading for NFR13.
 
@@ -67,8 +71,8 @@ The perf logs sit beside 13.9's seat reading for NFR13.
 
 **Q1. Does the slump read: can you tell a miserable dwarf from a working one at your usual zoom?**
 
-**Q2. The tui (optional, `cargo run --release -p tui` in a second WSL window during run 2): does the cold `☻` and the status count
-read?**
+**Q2. The tui (optional, `cargo run --release -p tui -- --z 10` in a second WSL window during run 2, the dwarves stand at
+z 10 and 15): does the cold `☻` and the status count read?**
 
 Your answers in your own words, please. They go into the story as you say them. A concrete look defect named
 here is fixed in this story; anything else goes to an issue.
