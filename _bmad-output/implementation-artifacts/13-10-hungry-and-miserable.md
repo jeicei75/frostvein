@@ -339,6 +339,19 @@ The validator side of the marked-bush finding (`simd main.rs:866-883`, a loaded 
 Mutation: rows 36–38 and 48–51 were all KILLED, each by its named test, and each new row at its new assertion (`13-10-signoff/mutate-review-patch-2-04a81172.txt`). These were focused runs, so exclusivity is unverified. `audit-mutations.py`: 1,132 rows, every literal matches. Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `04a81172` (2,266 s, exit 0, pixel guards included): `13-10-signoff/gate-full-review-patch-2-04a81172.txt`.
 
 
+## Amendment 1 (2026-12-06, from the seat)
+
+Wolf's sitting: "Q1 well not really .. dwarves just move around recklessly with high speed". Asked what happens when everyone is miserable and food exists, and shown the two cases below, he ruled "1 yes 2 yes".
+
+13. **A miserable dwarf with no job stands still.** `wander` moves no dwarf that is miserable and holds no job. He still follows a step-aside path and an arrival still walks in. A meal is a job, so a miserable dwarf with food in reach walks to it as before.
+14. **A miserable dwarf eats what an ordinary hungry dwarf leaves alone.** When he finds no stored berries and no unmarked ripe bush, he looks, in this order, for:
+    - a berries item lying loose (uncarried, not stored) that no meal names and no dwarf holds a haul of. Its unclaimed haul job is removed, and no haul job is made for an item a meal names.
+    - a ripe bush with a forage mark whose forage job nobody holds. The mark and its job are spent, as a forage spends them, and he eats there.
+    - A miserable dwarf's meal of an item is therefore an uncarried berries item, stored or not: `retire_meals` and simd's load check read it that way. simd refuses a save whose eaten item also has a haul job.
+    - Nothing changes for a dwarf that is hungry and not miserable.
+
+- [ ] **Task 12 (AC 13, 14).** The three sim changes, their tests, simd's load check, mutation rows, the card's run 2 text. Full gate, then the seat again (Q1).
+
 ## Verification
 
 Only the baseline can run at creation, and it was run (Found B). Each line below states what the dev must produce: the exact command, the non-zero observation, and the RED to see first.
