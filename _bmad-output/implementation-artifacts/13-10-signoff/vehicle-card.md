@@ -79,15 +79,16 @@ since your sitting:
   just stand.
 
 - The crew list (top right, nothing selected) now opens each line with a face: `:)` fed, `:|` hungry, `:(`
-  miserable. A miserable dwarf's face and name turn a cold grey-blue. Run 1's fresh game shows `:)` turning `:|`
-  and back as dwarves eat.
+  miserable. The faces are green, yellow and red; a miserable dwarf's name turns a cold grey-blue. Run 1's fresh
+  game shows a green `:)` turning a yellow `:|` and back as dwarves eat.
 
 Devpod check on the real daemon, this scenario: all five miserable, and the dwarves in view on z 10 and z 15 held
 their cells across four tui frames 25 s apart (ticks 58,668 to 73,534).
 
 **Q1 again: with the dwarves standing, does the slump read?**
 
-**Q3. Do the faces in the crew list read, and is the cold name still readable?**
+**Q3. Do the green, yellow and red faces in the crew list read by day and by night, and is the cold name still
+readable?**
 
 ## Questions
 

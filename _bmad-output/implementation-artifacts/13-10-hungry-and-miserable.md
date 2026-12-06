@@ -360,6 +360,14 @@ Wolf, after amendment 1 was pushed: "could we visualize status of dwarf with smi
 
 - [x] **Task 13 (AC 15).** `name_readout_spans`, `MISERY_TEXT_COLOR`, one headless test, mutation rows 67-71.
 
+## Amendment 3 (2026-12-06, from the seat)
+
+Wolf, on the grey faces: "maybe faces should be color coded also .. green, yellow, red.. hard to see otherwise during day at least".
+
+16. **The roster faces are colour coded.** `:)` green (90, 200, 110), `:|` yellow (235, 200, 70), `:(` red (230, 80, 70). This replaces AC 15's face colours; a miserable dwarf's name stays in the misery colour. No sim or wire change.
+
+- [x] **Task 14 (AC 16).** Three face colours in `appearance.rs`, the roster test's expected colours, mutation rows 67, 68, 70 re-pointed and 72, 73 added.
+
 ## Verification
 
 Only the baseline can run at creation, and it was run (Found B). Each line below states what the dev must produce: the exact command, the non-zero observation, and the RED to see first.
@@ -538,3 +546,4 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
 | 2026-12-06 | Amendment 1 (Wolf "1 yes 2 yes"), Opus direct. `5faa6164`, `bbf3b779`: a jobless miserable dwarf stands still (`wander`); a miserable dwarf with no other food eats loose berries (their unclaimed haul job spent, none made while a meal names the item) or a forage-marked bush nobody is fetching (mark and forage job spent); `retire_meals` and simd's load check allow a miserable eater's loose meal, and simd refuses an item both eaten and hauled. Seven new tests (five sim-core, two simd live-Load). Mutation rows 52-66 new; rows 9, 10, 17, 24, 25 and 3-3's haul row re-pointed at the changed text; all 21 KILLED after two fixes: row 59's test had no pile, and row 9 had been inert since review patch 1's `retire_meals` backstop (its test now pins the look on the tick the mark lands). Live on the real daemon with `no-food.json`: 5 of 5 miserable, the dwarves in view held their cells across 14,866 ticks. Not covered by a test: a carried item named by a loose meal in a save; a channel mark over a bush for a miserable eater. AC 12 Q1 awaits the re-sit (card Run 3). |
 | 2026-12-06 | Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `419a0620` (2,262 s, exit 0; pixel guards and the release real-work scenario included). AC 12 Q1 still awaits the re-sit. |
 | 2026-12-06 | Amendment 2 (Wolf "yes ascii is enough"), Opus direct, `3db66a66`: the gui roster opens each line with `:)` / `:|` / `:(` on a world that reports needs; a miserable dwarf's face and name are cold. One headless test, mutation rows 67-71 all KILLED. Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `3db66a66` (2,266 s, exit 0). Not seen in a real window: the seat is the first look (card Q3). AC 12 Q1 and Q3 await the re-sit. |
+| 2026-12-06 | Amendment 3 (Wolf: faces "color coded also .. green, yellow, red"), Opus direct: the roster faces are green, yellow and red; the miserable name stays cold. Rows 67-70, 72, 73 all KILLED. The colours are picked by eye from numbers, not seen in a window: the seat judges them (card Q3). |

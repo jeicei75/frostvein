@@ -1968,18 +1968,14 @@ fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Co
         let newline = if index + 1 < dwarves.len() { "\n" } else { "" };
         // 13.10 seat amendment 2 (Wolf, 2026-12-06): a face before the name, in ASCII (the shipped
         // font draws nothing else). None on a world that reports no needs. A miserable dwarf's
-        // face and name go cold, as his tui glyph does.
+        // name goes cold, as his tui glyph does. Amendment 3 (Wolf, same day): the faces are
+        // green, yellow and red, since grey ones were hard to tell apart by day.
         let miserable = entity.miserable == Some(true);
         if let Some(hungry) = entity.hungry {
-            let face = match (miserable, hungry) {
-                (true, _) => ":( ",
-                (false, true) => ":| ",
-                (false, false) => ":) ",
-            };
-            let color = if miserable {
-                crate::appearance::MISERY_TEXT_COLOR
-            } else {
-                grey
+            let (face, color) = match (miserable, hungry) {
+                (true, _) => (":( ", crate::appearance::FACE_MISERABLE_COLOR),
+                (false, true) => (":| ", crate::appearance::FACE_HUNGRY_COLOR),
+                (false, false) => (":) ", crate::appearance::FACE_FED_COLOR),
             };
             spans.push((face.to_owned(), color));
         }
@@ -3990,7 +3986,8 @@ mod tests {
     }
 
     /// 13.10 seat amendment 2: on a world that reports needs every roster line opens with a face,
-    /// `:)` fed, `:|` hungry, `:(` miserable, and a miserable dwarf's face and name are cold. The
+    /// `:)` fed green, `:|` hungry yellow, `:(` miserable red, and a miserable dwarf's name is
+    /// cold. The
     /// hunger-off roster above carries no face.
     #[test]
     fn the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold() {
@@ -4006,17 +4003,20 @@ mod tests {
         app.update();
         const GREY: [u8; 3] = [150, 160, 170];
         const COLD: [u8; 3] = [110, 120, 150];
+        const GREEN: [u8; 3] = [90, 200, 110];
+        const YELLOW: [u8; 3] = [235, 200, 70];
+        const RED: [u8; 3] = [230, 80, 70];
         let span = |text: &str, rgb| (text.to_owned(), rgb);
         assert_eq!(
             name_spans(&mut app)[..9],
             [
-                span(":) ", GREY),
+                span(":) ", GREEN),
                 span("Nain Ironhand      ", [0x80, 0x4C, 0xA8]),
                 span("woodcutter\n", GREY),
-                span(":| ", GREY),
+                span(":| ", YELLOW),
                 span("Ori Ironhand       ", [0x3E, 0x92, 0x4C]),
                 span("hauler\n", GREY),
-                span(":( ", COLD),
+                span(":( ", RED),
                 span("Bifur Ironhand     ", COLD),
                 span("miner\n", GREY),
             ]
