@@ -110,3 +110,10 @@ with high speed Q2 yes... no need to file issues that were fixed".
   dwarf, and `no-food.json` runs at fast4x. A 20° lean on a dwarf roaming at four times speed is what he saw.
 - **Q2: yes.** The cold `☻` and the status counts read.
 - The three run-found bugs of review round 1 get no issues: all were fixed on this branch before merge.
+
+**2026-12-06 (Wolf), second sitting, branch head `46605747`.** His words: "yes now it's clear enough".
+
+- **Q3: yes.** The green, yellow and red faces read. Before the colours he had said of the grey faces: "hard to see
+  otherwise during day at least".
+- **Q1 again: not answered in so many words.** His sentence followed the face colours; whether it also covers the
+  slump with the dwarves standing is his to say.
