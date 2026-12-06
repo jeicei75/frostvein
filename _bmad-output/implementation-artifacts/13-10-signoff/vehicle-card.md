@@ -79,4 +79,11 @@ here is fixed in this story; anything else goes to an issue.
 
 ## Sitting
 
-(none yet)
+**2026-12-06 (Wolf), branch head `64d91dd4`.** His words: "Q1 well not really .. dwarves just move around recklessly
+with high speed Q2 yes... no need to file issues that were fixed".
+
+- **Q1: no.** The slump does not read. Read from the code, not yet ruled: misery only drops trade work, and
+  `wander` (`sim-core/src/lib.rs:3809`) never looks at hunger, so a miserable dwarf with no job roams like any idle
+  dwarf, and `no-food.json` runs at fast4x. A 20° lean on a dwarf roaming at four times speed is what he saw.
+- **Q2: yes.** The cold `☻` and the status counts read.
+- The three run-found bugs of review round 1 get no issues: all were fixed on this branch before merge.
