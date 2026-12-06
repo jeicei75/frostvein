@@ -716,7 +716,9 @@ fn create_haul_jobs(ecs: &mut EcsWorld) {
     }
     let tick = ecs.resource::<Tick>().0;
     for (item, pos) in loose {
-        if ecs.resource::<Jobs>().haul_items.contains(&item) {
+        // 13.10 seat amendment: an item a meal names is being eaten where it lies, not hauled.
+        let jobs = ecs.resource::<Jobs>();
+        if jobs.haul_items.contains(&item) || jobs.eat_items.contains(&item) {
             continue;
         }
         let id = ecs.resource_mut::<Jobs>().next_job_id();
@@ -784,11 +786,16 @@ fn miserable(hunger: u32) -> bool {
 /// candidates' work cells, the forage turn's shape; the path's end picks the candidate, lowest
 /// item id or cell on a tie. A failed search's flood is kept in `failed` for the rest of the call:
 /// every later search from inside it for goals outside it fails the same way.
+///
+/// Seat amendment (Wolf, 2026-12-06): a `desperate` (miserable) dwarf that finds neither then
+/// looks for a loose berries item no dwarf holds a haul of, then a forage-marked ripe bush whose
+/// forage job nobody holds. `tend_hunger` spends that haul job, or that mark and its job.
 // NOTE: two floods per hungry dwarf per look when no food is reachable. AC 9 measures the cost.
 fn find_meal(
     ecs: &EcsWorld,
     blocked: &BTreeSet<Pos>,
     from: Pos,
+    desperate: bool,
     failed: &mut Vec<BTreeSet<Pos>>,
 ) -> Option<(JobKind, Pos, Vec<Pos>)> {
     let tick = ecs.resource::<Tick>().0;
@@ -807,28 +814,49 @@ fn find_meal(
         };
         work_positions_with(terrain, blocked, zones, &items, job, None, &mut None)
     };
-    let food: Vec<(JobKind, Pos, BTreeSet<Pos>)> = items
-        .iter()
-        .filter(|(item, _)| stored.contains(item) && !jobs.eat_items.contains(item))
-        .filter(|(item, _)| {
-            item_entity(ecs, **item)
-                .and_then(|entity| ecs.get::<Item>(entity))
-                .is_some_and(|kind| kind.0 == ItemKind::Berries)
-        })
-        .map(|(item, pos)| {
-            let kind = JobKind::Eat { item: *item };
-            (kind, *pos, cells_of(kind, *pos))
-        })
-        .collect();
+    // The hauls and forage jobs some dwarf holds: a desperate dwarf leaves their food alone.
+    let held = || -> Vec<Job> {
+        ecs.iter_entities()
+            .filter_map(|entity| entity.get::<CurrentJob>()?.0)
+            .filter_map(|id| jobs.by_id.get(&id).copied())
+            .collect()
+    };
+    let berries = |loose: bool| -> Vec<(JobKind, Pos, BTreeSet<Pos>)> {
+        let held = if loose { held() } else { Vec::new() };
+        items
+            .iter()
+            .filter(|(item, _)| stored.contains(item) != loose && !jobs.eat_items.contains(item))
+            .filter(|(item, _)| {
+                !held
+                    .iter()
+                    .any(|job| job.kind == JobKind::Haul { item: **item })
+            })
+            .filter(|(item, _)| {
+                item_entity(ecs, **item)
+                    .and_then(|entity| ecs.get::<Item>(entity))
+                    .is_some_and(|kind| kind.0 == ItemKind::Berries)
+            })
+            .map(|(item, pos)| {
+                let kind = JobKind::Eat { item: *item };
+                (kind, *pos, cells_of(kind, *pos))
+            })
+            .collect()
+    };
     let designations = &ecs.resource::<Designations>().0;
-    let bushes = || -> Vec<(JobKind, Pos, BTreeSet<Pos>)> {
+    let bushes = |marked: bool| -> Vec<(JobKind, Pos, BTreeSet<Pos>)> {
+        let held = if marked { held() } else { Vec::new() };
         ecs.resource::<Plants>()
             .by_pos
             .iter()
             .filter(|(pos, plant)| {
                 tick >= plant.ripe_at
-                    && !jobs.targets.contains(*pos)
-                    && !designations.contains_key(*pos)
+                    && if marked {
+                        // Only a forage mark: a channel over a bush is a dig.
+                        designations.get(*pos) == Some(&DesignationKind::Forage)
+                            && !held.iter().any(|job| job.target == **pos)
+                    } else {
+                        !jobs.targets.contains(*pos) && !designations.contains_key(*pos)
+                    }
             })
             .map(|(pos, _)| (JobKind::EatPlant, *pos, cells_of(JobKind::EatPlant, *pos)))
             .collect()
@@ -863,7 +891,10 @@ fn find_meal(
             (_, true, _) => unreachable!("a meal search sized to the world cannot run out"),
         }
     };
-    nearest(food).or_else(|| nearest(bushes()))
+    nearest(berries(false))
+        .or_else(|| nearest(bushes(false)))
+        .or_else(|| desperate.then(|| nearest(berries(true))).flatten())
+        .or_else(|| desperate.then(|| nearest(bushes(true))).flatten())
 }
 
 /// 13.10: hunger rises, and a hungry dwarf with empty hands sets out to eat. Chained after
@@ -924,8 +955,30 @@ fn tend_hunger(ecs: &mut EcsWorld) {
         }
         if (tick + u64::from(id.0)).is_multiple_of(RETRY_COOLDOWN) {
             let pos = *ecs.get::<Pos>(entity).expect("every dwarf has a position");
-            if let Some((kind, target, path)) = find_meal(ecs, &blocked, pos, &mut failed) {
+            let desperate = miserable(hunger);
+            if let Some((kind, target, path)) =
+                find_meal(ecs, &blocked, pos, desperate, &mut failed)
+            {
                 release_claim(ecs, entity);
+                if desperate {
+                    // Seat amendment: a loose item's haul job and a marked bush's mark and forage
+                    // job are spent (nobody holds them: `find_meal`). Neither exists otherwise.
+                    if kind == JobKind::EatPlant {
+                        remove_forage_mark(ecs, target);
+                    }
+                    let spent: Vec<JobId> = ecs
+                        .resource::<Jobs>()
+                        .iter()
+                        .filter(|job| match kind {
+                            JobKind::Eat { item } => job.kind == JobKind::Haul { item },
+                            _ => job.kind == JobKind::Forage && job.target == target,
+                        })
+                        .map(|job| job.id)
+                        .collect();
+                    for job in spent {
+                        ecs.resource_mut::<Jobs>().remove(job);
+                    }
+                }
                 let mut jobs = ecs.resource_mut::<Jobs>();
                 let job_id = jobs.next_job_id();
                 let inserted = jobs.insert(Job {
@@ -950,7 +1003,8 @@ fn tend_hunger(ecs: &mut EcsWorld) {
 }
 
 /// 13.10: a meal job ends with its meal, or here: when nobody holds it, or its food is gone (an
-/// item no longer a stored berries item, a bush lost, not ripe or marked). Its holder lets go. Last
+/// item no longer a stored berries item, or for a miserable eater an uncarried one; a bush lost,
+/// not ripe or marked). Its holder lets go. Last
 /// in the tick, and after every rect command (a removed stockpile, a mark), so a save never holds a
 /// meal job without its eater or its food (simd's load refusals).
 fn retire_meals(ecs: &mut EcsWorld) {
@@ -973,11 +1027,17 @@ fn retire_meals(ecs: &mut EcsWorld) {
         .filter(|entity| entity.contains::<Dwarf>())
         .filter_map(|entity| Some((entity.get::<CurrentJob>()?.0?, entity.id())))
         .collect();
+    let uncarried = uncarried_stones(ecs);
     let stored = split_stored(ecs).0;
     for job in meals {
+        let holder = holders.get(&job.id).copied();
         let food = match job.kind {
             JobKind::Eat { item } => {
-                stored.contains(&item)
+                // Seat amendment: only a miserable dwarf eats berries off the pile.
+                let desperate = holder
+                    .and_then(|holder| ecs.get::<Hunger>(holder))
+                    .is_some_and(|hunger| miserable(hunger.0));
+                (stored.contains(&item) || desperate && uncarried.contains_key(&item))
                     && item_entity(ecs, item)
                         .and_then(|entity| ecs.get::<Item>(entity))
                         .is_some_and(|kind| kind.0 == ItemKind::Berries)
@@ -991,7 +1051,6 @@ fn retire_meals(ecs: &mut EcsWorld) {
                     && !ecs.resource::<Designations>().0.contains_key(&job.target)
             }
         };
-        let holder = holders.get(&job.id).copied();
         if food && holder.is_some() {
             continue;
         }
@@ -2185,14 +2244,12 @@ fn work_positions_with(
                 _ => BTreeSet::new(),
             }
         }
-        // 13.10: eaten where it lies, from where a hauler would lift it. Only an item on the pile:
-        // a lifted or carried one has no cell here, so the meal waits and `retire_meals` ends it.
+        // 13.10: eaten where it lies, from where a hauler would lift it, on the pile or (a miserable
+        // dwarf's meal) loose. A carried one has no cell here, and `retire_meals` ends the meal.
         JobKind::Eat { item } => match items.get(&item) {
-            Some(pos) if zones.contains(pos) && terrain.is_standable(*pos) => {
-                astar_neighbours(terrain, blocked, *pos)
-                    .into_iter()
-                    .collect()
-            }
+            Some(pos) if terrain.is_standable(*pos) => astar_neighbours(terrain, blocked, *pos)
+                .into_iter()
+                .collect(),
             _ => BTreeSet::new(),
         },
     }
@@ -3359,11 +3416,11 @@ fn execute_jobs(ecs: &mut EcsWorld) {
             continue;
         }
 
-        // 13.10: a meal. One berry from a stored berries item (gone at 0), or a ripe bush, which
+        // 13.10: a meal. One berry from an uncarried berries item (gone at 0), or a ripe bush, which
         // regrows as a forage does. Food gone while he ate: no meal, and he looks again later.
         if let JobKind::Eat { item } = job.kind {
             let stone = item_entity(ecs, item).filter(|stone| {
-                split_stored(ecs).0.contains(&item)
+                uncarried_stones(ecs).contains_key(&item)
                     && ecs
                         .get::<Item>(*stone)
                         .is_some_and(|kind| kind.0 == ItemKind::Berries)
@@ -3810,6 +3867,7 @@ fn wander(
     mut commands: Commands,
     mut rng: ResMut<WanderRng>,
     terrain: Res<Terrain>,
+    hunger_on: Res<HungerOn>,
     emitters: Query<&Pos, With<Emitter>>,
     items: Query<(&Id, &Pos), With<Item>>,
     // `Without<Emitter>` and `Without<Item>` are what make this disjoint from the two queries
@@ -3827,6 +3885,7 @@ fn wander(
             Option<&mut Path>,
             &Carrying,
             Option<&mut Arriving>,
+            &Hunger,
         ),
         (Without<Emitter>, Without<Item>),
     >,
@@ -3840,7 +3899,7 @@ fn wander(
     // before this tick's move, so it is left out; items do not move in this system.
     let carried: BTreeSet<u32> = dwarves
         .iter()
-        .filter_map(|(.., carrying, _)| carrying.0)
+        .filter_map(|(.., carrying, _, _)| carrying.0)
         .collect();
     let blocked = blocked_cells(
         emitters.iter().chain(
@@ -3851,7 +3910,9 @@ fn wander(
         ),
     );
 
-    for (entity, _, mut pos, mut wander, mut state, current_job, path, _, mut arriving) in dwarves {
+    for (entity, _, mut pos, mut wander, mut state, current_job, path, _, mut arriving, hunger) in
+        dwarves
+    {
         if current_job.0.is_some() {
             continue;
         }
@@ -3946,6 +4007,12 @@ fn wander(
                     commands.entity(entity).remove::<Arriving>();
                 }
             }
+            continue;
+        }
+        // 13.10 seat amendment (Wolf, 2026-12-06): a miserable dwarf with no job stands where he
+        // is and draws no wander number. He still left someone's way and walked in, above.
+        if hunger_on.0 && miserable(hunger.0) {
+            *state = JobState::Idle;
             continue;
         }
         // NOTE: fixed order, same z only. Ramp climbing arrives with A* in Story 3.2.

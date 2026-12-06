@@ -745,7 +745,14 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
             .map(|(id, ..)| *id)
             .collect();
         // 13.10: the STORED items by 3.3's rule (`split_stored`): uncarried, on a stockpile cell,
-        // the lowest id on its cell. A meal of an item eats a stored berries item.
+        // the lowest id on its cell. A meal of an item eats a stored berries item, or (seat
+        // amendment) a miserable dwarf's eats an uncarried one that no haul job names.
+        let desperate_meals: BTreeSet<u32> = save
+            .dwarves
+            .iter()
+            .filter(|d| d.hunger >= sim_core::MISERABLE_AT)
+            .filter_map(|d| d.current_job)
+            .collect();
         let carried: BTreeSet<u32> = save.dwarves.iter().filter_map(|d| d.carrying).collect();
         let zone_cells: BTreeSet<_> = save.zones.iter().copied().collect();
         let mut by_id: Vec<_> = save.items.iter().collect();
@@ -851,7 +858,11 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
                 }
                 // 13.10: a meal of one berry from a stored berries item, one meal per item.
                 sim_core::JobKind::Eat { item } => {
-                    if !(berries_ids.contains(&item) && stored_items.contains(&item)) {
+                    let loose_meal =
+                        desperate_meals.contains(&job.id.0) && !carried.contains(&item);
+                    if !(berries_ids.contains(&item)
+                        && (stored_items.contains(&item) || loose_meal))
+                    {
                         bail!(
                             "save eat job {} names item {item}, not a stored berries item",
                             job.id.0
@@ -883,6 +894,11 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
                     }
                 }
             }
+        }
+        // 13.10 seat amendment: an eaten item is not hauled (the sim spends or never makes the job),
+        // so a meal's last berry never leaves a haul job naming a missing item.
+        if let Some(item) = seen_eat_items.intersection(&seen_haul_items).next() {
+            bail!("save item {item} has both an eat job and a haul job");
         }
         if save.next_job_id == u32::MAX {
             bail!("save next_job_id {} is exhausted", save.next_job_id);

@@ -24,12 +24,9 @@ PY
 mutation "create_haul_jobs re-creates a job for a stone that has one" sim-core create_haul_jobs_makes_one_job_per_loose_stone_in_ascending_item_order <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '''        if ecs.resource::<Jobs>().haul_items.contains(&item) {
-            continue;
-        }
-'''
-assert old in s
-p.write_text(s.replace(old, ''))
+old = '        if jobs.haul_items.contains(&item) || jobs.eat_items.contains(&item) {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if jobs.eat_items.contains(&item) {\n'))
 PY
 
 mutation "create_haul_jobs walks the stones descending" sim-core create_haul_jobs_makes_one_job_per_loose_stone_in_ascending_item_order <<'PY'

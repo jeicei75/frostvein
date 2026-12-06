@@ -1980,6 +1980,89 @@ fn a_meal_of_no_stored_berries_save_is_logged_and_the_daemon_keeps_ticking() {
     assert_save_is_rejected_without_stopping_ticks(stone, &cause);
 }
 
+/// 13.10 seat amendment: a save the SIM wrote with a miserable dwarf eating berries that lie
+/// loose: hunger on, no stockpile, no plant, dwarf 0 miserable and the rest fed.
+fn loose_meal_save() -> (sim_core::SaveState, sim_core::Job, u32) {
+    let world =
+        sim_core::World::generate(sim_core::DEFAULT_SEED, sim_core::Dims::DEFAULT).with_hunger();
+    let mut save = world.to_save();
+    let item = save.next_id;
+    let tile = sim_core::Pos { x: 66, y: 64, z: 9 };
+    save.items
+        .push((item, tile, sim_core::ItemKind::Berries, 2));
+    save.next_id += 1;
+    save.plants.clear();
+    for dwarf in &mut save.dwarves {
+        dwarf.hunger = if dwarf.id == 0 {
+            sim_core::MISERABLE_AT
+        } else {
+            0
+        };
+    }
+    let mut world = sim_core::World::from_save(save);
+    let meal = |world: &sim_core::World| {
+        let held = world.claims().into_iter().find(|(id, _)| id.0 == 0)?.1?;
+        world
+            .jobs()
+            .into_iter()
+            .find(|job| job.id == held && job.kind == sim_core::JobKind::Eat { item })
+    };
+    while meal(&world).is_none() {
+        assert!(world.tick() < 40, "dwarf 0 took no loose meal");
+        world.step();
+    }
+    let job = meal(&world).expect("a meal");
+    (world.to_save(), job, item)
+}
+
+/// 13.10 seat amendment, positive control: the live Load takes a sim-written save with a
+/// miserable dwarf's meal of loose berries under way.
+#[test]
+fn the_live_load_takes_a_save_holding_a_miserable_dwarfs_loose_meal() {
+    let daemon = Daemon::spawn();
+    let (state, ..) = loose_meal_save();
+    fs::write(
+        daemon.save_path(),
+        serde_json::to_vec(&state).expect("encode meal save"),
+    )
+    .expect("write meal save");
+    let stream = daemon.connect();
+    let mut writer = stream.try_clone().expect("client write half must clone");
+    let mut reader = BufReader::new(stream);
+    let _ = read_snapshot(&mut reader);
+    send_literal(&mut writer, b"{\"type\":\"load\"}\n");
+    let loaded = read_snapshot_after_load(&mut reader);
+    assert_eq!(loaded.tick, state.tick);
+}
+
+/// 13.10 seat amendment: the same loose meal is refused when its eater is hungry but not
+/// miserable, and when a haul job names the eaten item too.
+#[test]
+fn a_loose_meal_of_a_merely_hungry_dwarf_or_a_hauled_item_save_is_logged_and_the_daemon_keeps_ticking()
+ {
+    let (state, job, item) = loose_meal_save();
+    let mut hungry = state.clone();
+    hungry.dwarves[0].hunger = sim_core::MISERABLE_AT - 1;
+    assert_save_is_rejected_without_stopping_ticks(
+        hungry,
+        &format!(
+            "save eat job {} names item {item}, not a stored berries item",
+            job.id.0
+        ),
+    );
+    let mut hauled = state;
+    hauled.jobs.push(sim_core::Job {
+        id: sim_core::JobId(hauled.next_job_id),
+        kind: sim_core::JobKind::Haul { item },
+        ..job
+    });
+    hauled.next_job_id += 1;
+    assert_save_is_rejected_without_stopping_ticks(
+        hauled,
+        &format!("save item {item} has both an eat job and a haul job"),
+    );
+}
+
 /// 13.10 AC 6: two meals on one item, or two on one bush, are refused.
 #[test]
 fn two_meals_on_one_item_or_bush_save_is_logged_and_the_daemon_keeps_ticking() {

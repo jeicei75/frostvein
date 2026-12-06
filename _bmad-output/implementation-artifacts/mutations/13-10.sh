@@ -71,17 +71,17 @@ PY
 mutation "9 a marked bush is eaten before its job stands (AC 3)" sim-core with_no_stored_food_a_hungry_dwarf_eats_an_unmarked_bush_and_never_a_marked_one <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                    && !designations.contains_key(*pos)\n'
+old = '                        !jobs.targets.contains(*pos) && !designations.contains_key(*pos)\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, ''))
+p.write_text(s.replace(old, '                        !jobs.targets.contains(*pos)\n'))
 PY
 
 mutation "10 a bush another job names is offered (AC 5)" sim-core one_ripe_bush_feeds_one_of_two_hungry_dwarves_and_the_other_waits <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                    && !jobs.targets.contains(*pos)\n'
+old = '                        !jobs.targets.contains(*pos) && !designations.contains_key(*pos)\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, ''))
+p.write_text(s.replace(old, '                        !designations.contains_key(*pos)\n'))
 PY
 
 mutation "11 an unheld meal is never retired (AC 5)" sim-core an_eat_job_nobody_holds_is_retired_on_the_next_tick <<'PY'
@@ -135,9 +135,9 @@ PY
 mutation "17 a bush is preferred to stored berries (Q4/Q7)" sim-core two_hungry_dwarves_and_one_berry_one_eats_it_and_the_other_finds_a_bush <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '    nearest(food).or_else(|| nearest(bushes()))\n'
+old = '    nearest(berries(false))\n        .or_else(|| nearest(bushes(false)))\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '    nearest(bushes()).or_else(|| nearest(food))\n'))
+p.write_text(s.replace(old, '    nearest(bushes(false))\n        .or_else(|| nearest(berries(false)))\n'))
 PY
 
 mutation "18 retire_meals is not scheduled (AC 5)" sim-core an_eat_job_nobody_holds_is_retired_on_the_next_tick <<'PY'
@@ -191,17 +191,17 @@ PY
 mutation "24 a meal off the pile loads (AC 6)" simd a_meal_of_no_stored_berries_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
 import pathlib
 p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
-old = '                    if !(berries_ids.contains(&item) && stored_items.contains(&item)) {\n'
+old = '                        && (stored_items.contains(&item) || loose_meal))\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                    if !berries_ids.contains(&item) {\n'))
+p.write_text(s.replace(old, '                        && (true || loose_meal))\n'))
 PY
 
 mutation "25 a meal of a stone loads (AC 6)" simd a_meal_of_no_stored_berries_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
 import pathlib
 p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
-old = '                    if !(berries_ids.contains(&item) && stored_items.contains(&item)) {\n'
+old = '                    if !(berries_ids.contains(&item)\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                    if !stored_items.contains(&item) {\n'))
+p.write_text(s.replace(old, '                    if !(true\n'))
 PY
 
 mutation "26 two meals on one item load (AC 6)" simd two_meals_on_one_item_or_bush_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
@@ -415,4 +415,124 @@ p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
 old = '        if mirror.entities().any(|entity| entity.hungry.is_some()) {\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '        if hungry > 0 {\n'))
+PY
+
+mutation "52 a miserable dwarf with no job wanders (seat AC 13)" sim-core a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        if hunger_on.0 && miserable(hunger.0) {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if false && hunger_on.0 && miserable(hunger.0) {\n'))
+PY
+
+mutation "53 a miserable dwarf is offered no marked bush (seat AC 14)" sim-core a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        .or_else(|| desperate.then(|| nearest(bushes(true))).flatten())\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        .or_else(|| false.then(|| nearest(bushes(true))).flatten())\n'))
+PY
+
+mutation "54 a hungry dwarf eats like a miserable one (seat AC 14)" sim-core a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '            let desperate = miserable(hunger);\n            if let Some'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            let desperate = true;\n            if let Some'))
+PY
+
+mutation "55 the eaten bush keeps its mark (seat AC 14)" sim-core a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    if kind == JobKind::EatPlant {\n                        remove_forage_mark(ecs, target);\n                    }\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "56 the eaten bush keeps its forage job (seat AC 14)" sim-core a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                            _ => job.kind == JobKind::Forage && job.target == target,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                            _ => false,\n'))
+PY
+
+mutation "57 a miserable dwarf is offered no loose berries (seat AC 14)" sim-core a_miserable_dwarf_eats_loose_berries_and_a_hungry_one_does_not <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        .or_else(|| desperate.then(|| nearest(berries(true))).flatten())\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        .or_else(|| false.then(|| nearest(berries(true))).flatten())\n'))
+PY
+
+mutation "58 the eaten item keeps its haul job (seat AC 14)" sim-core a_miserable_dwarfs_loose_meal_spends_the_items_unclaimed_haul_job <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                            JobKind::Eat { item } => job.kind == JobKind::Haul { item },\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                            JobKind::Eat { .. } => false,\n'))
+PY
+
+mutation "59 an eaten item gets a haul job (seat AC 14)" sim-core a_miserable_dwarf_eats_loose_berries_and_a_hungry_one_does_not <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        if jobs.haul_items.contains(&item) || jobs.eat_items.contains(&item) {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if jobs.haul_items.contains(&item) {\n'))
+PY
+
+mutation "60 a miserable dwarf's loose meal is retired (seat AC 14)" sim-core a_miserable_dwarf_eats_loose_berries_and_a_hungry_one_does_not <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                (stored.contains(&item) || desperate && uncarried.contains_key(&item))\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                (stored.contains(&item) || false && desperate && uncarried.contains_key(&item))\n'))
+PY
+
+mutation "61 a hungry dwarf's meal survives its pile (seat AC 14)" sim-core removing_the_pile_ends_a_meal_of_its_berries_at_once <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                (stored.contains(&item) || desperate && uncarried.contains_key(&item))\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                (stored.contains(&item) || uncarried.contains_key(&item))\n'))
+PY
+
+mutation "62 a held haul's berries are offered (seat AC 14)" sim-core a_miserable_dwarf_leaves_a_held_forage_job_and_a_held_haul_alone <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    .any(|job| job.kind == JobKind::Haul { item: **item })\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                    .any(|job| false && job.kind == JobKind::Haul { item: **item })\n'))
+PY
+
+mutation "63 a held forage job's bush is offered (seat AC 14)" sim-core a_miserable_dwarf_leaves_a_held_forage_job_and_a_held_haul_alone <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                            && !held.iter().any(|job| job.target == **pos)\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "64 a miserable dwarf's loose meal does not load (seat AC 14)" simd the_live_load_takes_a_save_holding_a_miserable_dwarfs_loose_meal <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
+old = '                        && (stored_items.contains(&item) || loose_meal))\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                        && (stored_items.contains(&item) || false && loose_meal))\n'))
+PY
+
+mutation "65 a hungry dwarf's loose meal loads (seat AC 14)" simd a_loose_meal_of_a_merely_hungry_dwarf_or_a_hauled_item_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
+old = '                        desperate_meals.contains(&job.id.0) && !carried.contains(&item);\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                        !carried.contains(&item);\n'))
+PY
+
+mutation "66 an item both eaten and hauled loads (seat AC 14)" simd a_loose_meal_of_a_merely_hungry_dwarf_or_a_hauled_item_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
+old = '        if let Some(item) = seen_eat_items.intersection(&seen_haul_items).next() {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if let Some(item) = seen_eat_items.intersection(&seen_haul_items).next().filter(|_| false) {\n'))
 PY
