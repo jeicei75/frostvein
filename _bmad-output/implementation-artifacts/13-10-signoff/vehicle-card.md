@@ -67,6 +67,22 @@ he is the known frozen carrier (13.4), and hunger never interrupts a carry.
 
 The perf logs sit beside 13.9's seat reading for NFR13.
 
+## Run 3: the misery half again (after the 2026-12-06 sitting)
+
+Same commands as run 2, on the build that carries the fix (pull the Windows checkout, rebuild simd). What changed
+since your sitting:
+
+- A miserable dwarf with no job now **stands where he is**, slumped. He no longer roams. He still steps out of
+  another dwarf's way.
+- A miserable dwarf with food in reach still walks to it. He now also eats berries lying off a pile, and a ripe bush
+  you marked for forage when nobody is fetching it (the mark is spent). Run 2's world has no food, so here all five
+  just stand.
+
+Devpod check on the real daemon, this scenario: all five miserable, and the dwarves in view on z 10 and z 15 held
+their cells across four tui frames 25 s apart (ticks 58,668 to 73,534).
+
+**Q1 again: with the dwarves standing, does the slump read?**
+
 ## Questions
 
 **Q1. Does the slump read: can you tell a miserable dwarf from a working one at your usual zoom?**
