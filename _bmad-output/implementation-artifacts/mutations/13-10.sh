@@ -473,7 +473,7 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, '                            JobKind::Eat { .. } => false,\n'))
 PY
 
-mutation "59 an eaten item gets a haul job (seat AC 14)" sim-core a_miserable_dwarf_eats_loose_berries_and_a_hungry_one_does_not <<'PY'
+mutation "59 an eaten item gets a haul job (seat AC 14)" sim-core a_miserable_dwarfs_loose_meal_spends_the_items_unclaimed_haul_job <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 old = '        if jobs.haul_items.contains(&item) || jobs.eat_items.contains(&item) {\n'

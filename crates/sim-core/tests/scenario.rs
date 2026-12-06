@@ -6546,6 +6546,14 @@ fn with_no_stored_food_a_hungry_dwarf_eats_an_unmarked_bush_and_never_a_marked_o
     }
     assert_eq!(mark_forage(&mut world, marked), None);
     let ripe_before = world.plants().iter().filter(|(_, ripe)| *ripe).count();
+    // On that very look he passes the marked bush and takes another: offered the marked one, he
+    // would lose it to `retire_meals` the same tick and hold nothing until his next look.
+    world.step();
+    assert!(
+        holds(&world, eater, |kind| kind == JobKind::EatPlant)
+            .is_some_and(|job| job.target != marked),
+        "his look on the tick the mark lands finds another bush"
+    );
     step_until(&mut world, 1500, "the eater eats", |w| {
         assert!(
             holds(w, eater, |kind| kind == JobKind::EatPlant)
@@ -6931,7 +6939,15 @@ fn a_miserable_dwarfs_loose_meal_spends_the_items_unclaimed_haul_job() {
             .all(|job| job.kind != JobKind::Haul { item }),
         "the haul job is spent"
     );
-    step_until(&mut world, 600, "he eats", |w| hunger_of(w, eater) == 0);
+    step_until(&mut world, 600, "he eats", |w| {
+        assert!(
+            w.jobs()
+                .iter()
+                .all(|job| job.kind != JobKind::Haul { item }),
+            "no new haul job while he eats, though a pile stands"
+        );
+        hunger_of(w, eater) == 0
+    });
     assert_eq!(count_of(&world, item), None, "the last berry is gone");
     for _ in 0..50 {
         world.step();
