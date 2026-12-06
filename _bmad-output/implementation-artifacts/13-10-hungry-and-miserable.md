@@ -5,7 +5,7 @@ baseline_commit: 0465969f
 
 # Story 13.10: Hungry and Miserable
 
-Status: in-progress
+Status: done
 
 ## Story
 
@@ -549,3 +549,4 @@ claude-opus-5-5 (Opus direct, Wolf's choice 2026-11-26), one session.
 | 2026-12-06 | Amendment 3 (Wolf: faces "color coded also .. green, yellow, red"), Opus direct: the roster faces are green, yellow and red; the miserable name stays cold. Rows 67-70, 72, 73 all KILLED. The colours are picked by eye from numbers, not seen in a window: the seat judges them (card Q3). |
 | 2026-12-06 | Full gate `RUST_TEST_THREADS=1 scripts/gate.sh` GREEN at `c2c376dc` (2,310 s, exit 0). AC 12 Q1 and Q3 await the re-sit. |
 | 2026-12-06 | Second sitting (Wolf, `46605747`): "yes now it's clear enough". Q3 met: the coloured faces read. Q1 (the slump with the dwarves standing) is not named in his words and stays open until he says. |
+| 2026-12-06 | Wolf on Q1: "yes it is as readable as it can be without animations.. so yes I can accept the story done". AC 12 met: Q1, Q2 and Q3 all yes. Status → done. Last full gate GREEN at `c2c376dc`; only story and card text since. The merge of PR #247 is Wolf's. |

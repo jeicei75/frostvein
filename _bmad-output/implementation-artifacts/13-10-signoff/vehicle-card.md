@@ -115,5 +115,5 @@ with high speed Q2 yes... no need to file issues that were fixed".
 
 - **Q3: yes.** The green, yellow and red faces read. Before the colours he had said of the grey faces: "hard to see
   otherwise during day at least".
-- **Q1 again: not answered in so many words.** His sentence followed the face colours; whether it also covers the
-  slump with the dwarves standing is his to say.
+- **Q1 again: yes.** Asked whether the slump reads now that the miserable dwarves stand still, his words: "yes it is as readable as it can be without animations.. so yes I can accept the story done".
+- **The story is accepted as done.** A slump animation is not part of this story.
