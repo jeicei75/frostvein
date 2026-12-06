@@ -352,6 +352,14 @@ Wolf's sitting: "Q1 well not really .. dwarves just move around recklessly with 
 
 - [x] **Task 12 (AC 13, 14).** The three sim changes, their tests, simd's load check, mutation rows, the card's run 2 text. Full gate, then the seat again (Q1).
 
+## Amendment 2 (2026-12-06, from the seat)
+
+Wolf, after amendment 1 was pushed: "could we visualize status of dwarf with smiley or other icon with name in the list in gui". Offered ASCII faces (the shipped gui font draws nothing else) or a real icon as a later issue, he ruled "yes ascii is enough".
+
+15. **The gui roster opens each line with a mood face.** `:)` fed, `:|` hungry, `:(` miserable, before the name, on a world that reports needs. A hunger-off world's roster is unchanged. A miserable dwarf's face and name are drawn in the tui's misery colour (110, 120, 150); every other face is the roster grey. No sim or wire change.
+
+- [x] **Task 13 (AC 15).** `name_readout_spans`, `MISERY_TEXT_COLOR`, one headless test, mutation rows 67-71.
+
 ## Verification
 
 Only the baseline can run at creation, and it was run (Found B). Each line below states what the dev must produce: the exact command, the non-zero observation, and the RED to see first.

@@ -536,3 +536,43 @@ old = '        if let Some(item) = seen_eat_items.intersection(&seen_haul_items)
 assert s.count(old) == 1
 p.write_text(s.replace(old, '        if let Some(item) = seen_eat_items.intersection(&seen_haul_items).next().filter(|_| false) {\n'))
 PY
+
+mutation "67 a hungry dwarf's roster face is the fed one (seat amendment 2)" gui the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/ingest.rs'); s = p.read_text()
+old = '                (false, true) => ":| ",\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                (false, true) => ":) ",\n'))
+PY
+
+mutation "68 a miserable dwarf's roster face is the hungry one (seat amendment 2)" gui the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/ingest.rs'); s = p.read_text()
+old = '                (true, _) => ":( ",\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                (true, _) => ":| ",\n'))
+PY
+
+mutation "69 a miserable dwarf's roster name keeps his tunic (seat amendment 2)" gui the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/ingest.rs'); s = p.read_text()
+old = '        let name_color = if miserable {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        let name_color = if false {\n'))
+PY
+
+mutation "70 a miserable dwarf's roster face stays grey (seat amendment 2)" gui the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/ingest.rs'); s = p.read_text()
+old = '            let color = if miserable {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            let color = if false {\n'))
+PY
+
+mutation "71 a world that reports no needs gets roster faces (seat amendment 2)" gui the_roster_lists_every_dwarf_in_id_order_and_follows_a_trade_change <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/ingest.rs'); s = p.read_text()
+old = '        if let Some(hungry) = entity.hungry {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if let Some(hungry) = entity.hungry.or(Some(false)) {\n'))
+PY

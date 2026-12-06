@@ -1793,8 +1793,8 @@ pub struct Hud;
 #[derive(Component)]
 pub struct ClockReadout;
 
-/// The name slot. Nothing selected: the crew roster, one `Name  trade` line per dwarf in id order.
-/// A dwarf selected: his name, then his trade and the key that changes it. The text lives in
+/// The name slot. Nothing selected: the crew roster, one `Name  trade` line per dwarf in id order,
+/// with a mood face first on a world that reports needs. A dwarf selected: his name, then his trade and the key that changes it. The text lives in
 /// `TextSpan` children, one per colour; the root is empty.
 #[derive(Component)]
 pub struct NameReadout;
@@ -1966,7 +1966,29 @@ fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Co
             )
         );
         let newline = if index + 1 < dwarves.len() { "\n" } else { "" };
-        spans.push((name, crate::appearance::dwarf_tunic_color(identity.colour)));
+        // 13.10 seat amendment 2 (Wolf, 2026-12-06): a face before the name, in ASCII (the shipped
+        // font draws nothing else). None on a world that reports no needs. A miserable dwarf's
+        // face and name go cold, as his tui glyph does.
+        let miserable = entity.miserable == Some(true);
+        if let Some(hungry) = entity.hungry {
+            let face = match (miserable, hungry) {
+                (true, _) => ":( ",
+                (false, true) => ":| ",
+                (false, false) => ":) ",
+            };
+            let color = if miserable {
+                crate::appearance::MISERY_TEXT_COLOR
+            } else {
+                grey
+            };
+            spans.push((face.to_owned(), color));
+        }
+        let name_color = if miserable {
+            crate::appearance::MISERY_TEXT_COLOR
+        } else {
+            crate::appearance::dwarf_tunic_color(identity.colour)
+        };
+        spans.push((name, name_color));
         spans.push((
             format!("{}{newline}", trade(entity).unwrap_or_default()),
             grey,
@@ -3964,6 +3986,40 @@ mod tests {
         assert_eq!(
             name_text(&mut app),
             "Nain Ironhand      woodcutter\nOri Ironhand       hauler\nBifur Ironhand     hauler\nFrar Ironhand      hauler\nDori Ironhand      miner"
+        );
+    }
+
+    /// 13.10 seat amendment 2: on a world that reports needs every roster line opens with a face,
+    /// `:)` fed, `:|` hungry, `:(` miserable, and a miserable dwarf's face and name are cold. The
+    /// hunger-off roster above carries no face.
+    #[test]
+    fn the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold() {
+        let mut crew = crew_snapshot();
+        for entity in &mut crew.entities {
+            entity.hungry = Some(false);
+            entity.miserable = Some(false);
+        }
+        crew.entities[1].hungry = Some(true);
+        crew.entities[2].hungry = Some(true);
+        crew.entities[2].miserable = Some(true);
+        let (mut app, _sender, _server) = configured_app_with_snapshot(&[], crew);
+        app.update();
+        const GREY: [u8; 3] = [150, 160, 170];
+        const COLD: [u8; 3] = [110, 120, 150];
+        let span = |text: &str, rgb| (text.to_owned(), rgb);
+        assert_eq!(
+            name_spans(&mut app)[..9],
+            [
+                span(":) ", GREY),
+                span("Nain Ironhand      ", [0x80, 0x4C, 0xA8]),
+                span("woodcutter\n", GREY),
+                span(":| ", GREY),
+                span("Ori Ironhand       ", [0x3E, 0x92, 0x4C]),
+                span("hauler\n", GREY),
+                span(":( ", COLD),
+                span("Bifur Ironhand     ", COLD),
+                span("miner\n", GREY),
+            ]
         );
     }
 

@@ -489,6 +489,10 @@ pub fn entity_appearance(kind: EntityKind) -> EntityAppearance {
     }
 }
 
+/// 13.10 seat amendment 2: a miserable dwarf's roster face and name, the tui's `MISERY_COLOUR`
+/// (110, 120, 150); both clients own their copy.
+pub const MISERY_TEXT_COLOR: Color = Color::srgb_u8(110, 120, 150);
+
 /// The grey of a dwarf's trade and the key hint beside it: the tui's roster grey, approved in the
 /// 12.6 look draft (`12-6-signoff/draft.md`).
 pub const TRADE_TEXT_COLOR: Color = Color::srgb_u8(150, 160, 170);
