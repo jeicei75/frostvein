@@ -1,0 +1,49 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== wander cooldown never resets ===
+thread 'tests::a_wander_step_rests_ten_ticks_plus_its_seeded_pause' (136070) panicked at crates/sim-core/src/lib.rs:11000:13:
+assertion `left == right` failed: the rest after the step on tick 1
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== 52 a miserable dwarf with no job wanders (seat AC 13) ===
+thread 'a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders' (136959) panicked at crates/sim-core/tests/scenario.rs:6869:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.03s
+
+=== 11 the patience limit is gone: an arrival waits forever behind a blocker ===
+thread 'tests::an_arrival_gives_up_after_waiting_the_patience_limit_behind_a_blocker' (137790) panicked at crates/sim-core/src/lib.rs:11262:9:
+assertion `left == right` failed: the walk ended
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== wander moves a dwarf holding a job ===
+thread 'tests::claim_jobs_waits_for_the_reaction_delay' (138729) panicked at crates/sim-core/src/lib.rs:6978:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== dwarf wander homes return to the camp ===
+thread 'two_hundred_idle_dwarves_all_move_and_none_in_lockstep' (139524) panicked at crates/sim-core/tests/scenario.rs:7517:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.82s
+
+=== wander forgets the rule, job routing keeps it ===
+thread 'tests::a_dwarf_never_stands_in_a_fire' (140521) panicked at crates/sim-core/src/lib.rs:9683:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== tui never draws the roster ===
+thread 'the_roster_row_names_each_dwarf_in_his_colour_and_follows_an_identity_swap' (141538) panicked at crates/tui/tests/client.rs:1880:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.50s
+
+=== named tui dwarf drawn as the emoji-capable smiley ===
+thread 'view::tests::a_named_dwarf_is_drawn_in_his_tunic_colour_and_a_nameless_one_in_his_job_colour' (142492) panicked at crates/tui/src/view.rs:1726:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.00s
+
+================ MUTATION RESULTS ================
+wander cooldown never resets                                 KILLED
+52 a miserable dwarf with no job wanders (seat AC 13)        KILLED
+11 the patience limit is gone: an arrival waits forever behind a blocker KILLED
+wander moves a dwarf holding a job                           KILLED
+dwarf wander homes return to the camp                        KILLED
+wander forgets the rule, job routing keeps it                KILLED
+tui never draws the roster                                   KILLED
+named tui dwarf drawn as the emoji-capable smiley            KILLED
+
+All mutations killed.

@@ -1,0 +1,15 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 2 the x leash is gone ===
+thread 'tests::dwarves_stay_standable_and_near_home' (151328) panicked at crates/sim-core/src/lib.rs:9732:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== 3 the y leash is gone ===
+thread 'tests::dwarves_stay_standable_and_near_home' (152056) panicked at crates/sim-core/src/lib.rs:9732:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.02s
+
+================ MUTATION RESULTS ================
+2 the x leash is gone                                        KILLED
+3 the y leash is gone                                        KILLED
+
+All mutations killed.

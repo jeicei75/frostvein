@@ -1,0 +1,145 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 1 wander keeps to one level (#186) ===
+thread 'tests::an_idle_dwarf_on_a_one_level_island_leaves_it_by_the_ramp' (106165) panicked at crates/sim-core/src/lib.rs:9835:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== 2 the x leash is gone ===
+thread 'tests::dwarves_stay_standable_and_near_home' (106968) panicked at crates/sim-core/src/lib.rs:9725:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== 3 the y leash is gone ===
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+
+=== 4 every home is the camp again (#227, Q3) ===
+thread 'two_hundred_idle_dwarves_all_move_and_none_in_lockstep' (108676) panicked at crates/sim-core/tests/scenario.rs:7517:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.89s
+
+=== 5 a wander step takes no seeded pause (AC 5) ===
+thread 'tests::a_wander_step_rests_ten_ticks_plus_its_seeded_pause' (109694) panicked at crates/sim-core/src/lib.rs:11000:13:
+assertion `left == right` failed: the rest after the step on tick 1
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== 6 nobody naps: the nap share is gone (Q2) ===
+thread 'an_idle_crew_wanders_gathers_at_the_fire_and_naps' (110598) panicked at crates/sim-core/tests/scenario.rs:7408:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.09s
+
+=== 7 nobody gathers: the gather share is gone (Q2) ===
+thread 'an_idle_crew_wanders_gathers_at_the_fire_and_naps' (111412) panicked at crates/sim-core/tests/scenario.rs:7409:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.09s
+
+=== 8 the gather range is unbounded (Q2) ===
+thread 'a_dwarf_beyond_the_gather_range_never_walks_to_the_fire' (112336) panicked at crates/sim-core/tests/scenario.rs:7695:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.02s
+
+=== 9 a gatherer never runs out of patience (AC 6) ===
+thread 'two_hundred_gatherers_spread_round_the_fire_without_freezing' (113245) panicked at crates/sim-core/tests/scenario.rs:7611:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.57s
+
+=== 10 a hold by the fire never ends (AC 6) ===
+thread 'two_hundred_gatherers_spread_round_the_fire_without_freezing' (114110) panicked at crates/sim-core/tests/scenario.rs:7615:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.66s
+
+=== 11 a nap never ends (AC 4) ===
+thread 'two_hundred_idle_dwarves_all_move_and_none_in_lockstep' (115059) panicked at crates/sim-core/tests/scenario.rs:7517:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.93s
+
+=== 12 a rest chains straight into the next roll (Q2) ===
+thread 'a_rest_ends_in_a_full_wander_spell' (116078) panicked at crates/sim-core/tests/scenario.rs:7653:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.01s
+
+=== 13 a job leaves the idle activity as it was (AC 3) ===
+thread 'a_napper_or_a_dwarf_at_the_fire_claims_work_on_the_wanderers_tick' (116982) panicked at crates/sim-core/tests/scenario.rs:7435:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.02s
+
+=== 14 to_save drops the idle activity (AC 7) ===
+thread 'a_world_saved_mid_idle_activity_loads_and_steps_identically' (117820) panicked at crates/sim-core/tests/save_load.rs:1595:5:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.12s
+
+=== 15 from_save drops the idle activity (AC 7) ===
+thread 'a_world_saved_mid_idle_activity_loads_and_steps_identically' (118777) panicked at crates/sim-core/tests/save_load.rs:1595:5:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.12s
+
+=== 16 the validator takes a walk to no campfire (AC 7) ===
+thread 'a_walk_to_no_campfire_save_is_logged_and_the_daemon_keeps_ticking' (120185) panicked at crates/simd/tests/serve.rs:271:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 2.58s
+
+=== 17 the validator takes a walk past its patience (AC 7) ===
+thread 'a_walk_to_the_fire_past_its_patience_save_is_logged_and_the_daemon_keeps_ticking' (121675) panicked at crates/simd/tests/serve.rs:130:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 10.53s
+
+=== 18 the validator takes a napping job holder (AC 7) ===
+thread 'a_job_holder_napping_save_is_logged_and_the_daemon_keeps_ticking' (123208) panicked at crates/simd/tests/serve.rs:271:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 2.51s
+
+=== 19 the bridge sends a job holder's idle state (AC 8) ===
+thread 'bridge::tests::each_dwarf_carries_his_idle_activity_and_a_job_holder_none' (124725) panicked at crates/simd/src/bridge.rs:678:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 51 filtered out; finished in 0.02s
+
+=== 20 a dwarf walking to the fire reads by the fire (Q5, Q6) ===
+thread 'view::tests::a_napping_dwarf_is_drawn_z_and_the_roster_and_status_name_idle_dwarves' (125748) panicked at crates/tui/src/view.rs:1533:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.00s
+
+=== 21 the gui never turns a dwarf to the fire (Q5) ===
+thread 'a_dwarf_by_the_fire_faces_it' (127696) panicked at crates/gui/tests/headless.rs:7297:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 133 filtered out; finished in 0.12s
+
+=== 22 the end line never counts stillness (AC 11) ===
+thread 'the_end_line_counts_moving_still_gathering_and_napping_dwarves' (129073) panicked at crates/simd/tests/bench.rs:451:5:
+assertion `left == right` failed: bench one-dig end tick=300 marks=0 items=0 zones=0 goals=0/0/0/0 done=dig:0,cut:0 stored=0 cells=0 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=0 stillest=0 gather=0 nap=5
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.64s
+
+=== 23 the end line counts a rest as gathering (AC 11) ===
+thread 'the_end_line_counts_moving_still_gathering_and_napping_dwarves' (130555) panicked at crates/simd/tests/bench.rs:452:5:
+assertion `left == right` failed: bench one-dig end tick=300 marks=0 items=0 zones=0 goals=0/0/0/0 done=dig:0,cut:0 stored=0 cells=0 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=0 stillest=300 gather=5 nap=5
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.68s
+
+=== 24 the end line never counts a move (Task 6 RED) ===
+thread 'the_end_line_counts_moving_still_gathering_and_napping_dwarves' (132066) panicked at crates/simd/tests/bench.rs:458:5:
+assertion `left == right` failed: bench one-dig end tick=300 marks=0 items=0 zones=0 goals=0/0/0/0 done=dig:0,cut:0 stored=0 cells=0 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=0 stillest=29 gather=0 nap=0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 1.47s
+
+=== 25 the tui draws a napping dwarf as any other (Task 6 RED) ===
+thread 'view::tests::a_napping_dwarf_is_drawn_z_and_the_roster_and_status_name_idle_dwarves' (133183) panicked at crates/tui/src/view.rs:1509:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.00s
+
+=== 26 pose_idle_dwarf is never registered (Task 6 RED) ===
+thread 'a_napping_dwarfs_armature_lies_back_with_the_activity_and_his_entity_does_not_move' (135098) panicked at crates/gui/tests/headless.rs:7206:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 133 filtered out; finished in 0.04s
+
+================ MUTATION RESULTS ================
+1 wander keeps to one level (#186)                           KILLED
+2 the x leash is gone                                        KILLED
+3 the y leash is gone                                        SURVIVED
+4 every home is the camp again (#227, Q3)                    KILLED
+5 a wander step takes no seeded pause (AC 5)                 KILLED
+6 nobody naps: the nap share is gone (Q2)                    KILLED
+7 nobody gathers: the gather share is gone (Q2)              KILLED
+8 the gather range is unbounded (Q2)                         KILLED
+9 a gatherer never runs out of patience (AC 6)               KILLED
+10 a hold by the fire never ends (AC 6)                      KILLED
+11 a nap never ends (AC 4)                                   KILLED
+12 a rest chains straight into the next roll (Q2)            KILLED
+13 a job leaves the idle activity as it was (AC 3)           KILLED
+14 to_save drops the idle activity (AC 7)                    KILLED
+15 from_save drops the idle activity (AC 7)                  KILLED
+16 the validator takes a walk to no campfire (AC 7)          KILLED
+17 the validator takes a walk past its patience (AC 7)       KILLED
+18 the validator takes a napping job holder (AC 7)           KILLED
+19 the bridge sends a job holder's idle state (AC 8)         KILLED
+20 a dwarf walking to the fire reads by the fire (Q5, Q6)    KILLED
+21 the gui never turns a dwarf to the fire (Q5)              KILLED
+22 the end line never counts stillness (AC 11)               KILLED
+23 the end line counts a rest as gathering (AC 11)           KILLED
+24 the end line never counts a move (Task 6 RED)             KILLED
+25 the tui draws a napping dwarf as any other (Task 6 RED)   KILLED
+26 pose_idle_dwarf is never registered (Task 6 RED)          KILLED
+
+1 mutation(s) did not KILL. SURVIVED = the test is not pinning what it claims.
+NO-COMPILE / NO-COLLECT / APPLY-FAILED = the sabotage itself is broken and pins nothing; fix it.

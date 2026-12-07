@@ -5,7 +5,7 @@ baseline_commit: 91a58410
 
 # Story 13.11: Idle at the Fire
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -153,52 +153,52 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 ## Tasks / Subtasks
 
 - [x] **Task 0: Wolf's rulings (Q1–Q7).** Ruled 2026-12-07, all (a). Implementer claude-opus-5-5.
-- [ ] **Task 1: the wander fixes (AC 2, 4, 5).** UPDATE `crates/sim-core/src/lib.rs`.
-  - [ ] Write AC 2's red test first, in the `tests` module beside the hand-built terrains (`:10118`), and see it fail.
-  - [ ] The random step (`:4018-4033`) draws from `astar_neighbours(&terrain, &blocked, here)`, keeping the x and y leash and the `occupied` filter. Remove the stale NOTE at `:4018`.
-  - [ ] `spawn_dwarves`' call (`:5200`) passes the spawn cell as `home`.
-  - [ ] NEW `fn idle_choice(seed: u64, dwarf: Id, tick: u64) -> u64`, the FNV shape of `reaction_delay` (`:737`). The step's rest becomes `WANDER_REST_TICKS + (idle_choice(..) % WANDER_PAUSE_TICKS) as u32` (`:4034`). `wander` needs `Res<Seed>` and `Res<Tick>`. Rewrite the NOTE at `:5234`.
-  - [ ] Tests pinned on the old rule and to be re-read: `wander_rest_is_ten_ticks` (`:10729`), `dwarves_spawn_idle_and_wander_in_staggered_id_order` (`:9423`), the radius guard (`:9485-9515`), `same_seed_wanders_identically` and `wander_directions_are_not_constant` (`tests/scenario.rs:276`, `:329`), `a_dwarf_that_travelled_to_a_distant_job_still_wanders_afterwards` (`:2206`).
-- [ ] **Task 2: the idle activities (AC 1, 3, 6).** UPDATE `lib.rs`.
-  - [ ] Constants beside `WANDER_REST_TICKS` (`:53`): `IDLE_SPELL_TICKS`, `GATHER_HOLD_TICKS`, `NAP_TICKS`, `GATHER_RANGE`, `WANDER_PAUSE_TICKS`.
-  - [ ] `pub enum Idle` (Q4) on every dwarf at both spawn sites: `spawn_dwarf` (`:5227`) and `from_save` (`:4439`). A fresh dwarf gets `Wander { until: idle_choice(seed, id, 0) % IDLE_SPELL_TICKS }`, so a crew does not choose on one tick.
-  - [ ] In `wander`, after the miserable check (`:4014`) and before the random step:
+- [x] **Task 1: the wander fixes (AC 2, 4, 5).** UPDATE `crates/sim-core/src/lib.rs`.
+  - [x] Write AC 2's red test first, in the `tests` module beside the hand-built terrains (`:10118`), and see it fail.
+  - [x] The random step (`:4018-4033`) draws from `astar_neighbours(&terrain, &blocked, here)`, keeping the x and y leash and the `occupied` filter. Remove the stale NOTE at `:4018`.
+  - [x] `spawn_dwarves`' call (`:5200`) passes the spawn cell as `home`.
+  - [x] NEW `fn idle_choice(seed: u64, dwarf: Id, tick: u64) -> u64`, the FNV shape of `reaction_delay` (`:737`). The step's rest becomes `WANDER_REST_TICKS + (idle_choice(..) % WANDER_PAUSE_TICKS) as u32` (`:4034`). `wander` needs `Res<Seed>` and `Res<Tick>`. Rewrite the NOTE at `:5234`.
+  - [x] Tests pinned on the old rule and to be re-read: `wander_rest_is_ten_ticks` (`:10729`), `dwarves_spawn_idle_and_wander_in_staggered_id_order` (`:9423`), the radius guard (`:9485-9515`), `same_seed_wanders_identically` and `wander_directions_are_not_constant` (`tests/scenario.rs:276`, `:329`), `a_dwarf_that_travelled_to_a_distant_job_still_wanders_afterwards` (`:2206`).
+- [x] **Task 2: the idle activities (AC 1, 3, 6).** UPDATE `lib.rs`.
+  - [x] Constants beside `WANDER_REST_TICKS` (`:53`): `IDLE_SPELL_TICKS`, `GATHER_HOLD_TICKS`, `NAP_TICKS`, `GATHER_RANGE`, `WANDER_PAUSE_TICKS`.
+  - [x] `pub enum Idle` (Q4) on every dwarf at both spawn sites: `spawn_dwarf` (`:5227`) and `from_save` (`:4439`). A fresh dwarf gets `Wander { until: idle_choice(seed, id, 0) % IDLE_SPELL_TICKS }`, so a crew does not choose on one tick.
+  - [x] In `wander`, after the miserable check (`:4014`) and before the random step:
     - `Wander` past its `until`: choose by Q2. A gather plans one `astar` to the walkable cells within `WANDER_RADIUS` of the nearest campfire in range (the arrival branch's goal box, `:3986-3998`), inserts the `Path` and sets `ToFire`. No fire or no route: a new `Wander` spell.
     - `Nap` and `AtFire`: `state = Idle`, no step, no draw. Past `until`: `Wander { until: tick + IDLE_SPELL_TICKS }`.
-  - [ ] In the path-follower branch (`:3930-3976`): a `ToFire` dwarf counts `waited` on an occupied tile as an arrival does, and at `ARRIVAL_PATIENCE_TICKS`, or when its path ends or is given up, it becomes `AtFire { until: tick + GATHER_HOLD_TICKS }` with `home` where it stands. Share the arrival's patience code; do not write a second copy.
-  - [ ] A `ToFire` dwarf with no `Path` (a `clear_paths` took it, `:2484`) re-plans, as an arrival does.
-  - [ ] A job holder's `Idle` is `Wander { until: tick + IDLE_SPELL_TICKS }`, so he starts a full wander spell when the job is gone. Set it at the top of `wander`'s loop where job holders are skipped (`:3916`), so every way of getting a job is covered in one place. An arrival and a miserable jobless dwarf get the same.
-  - [ ] `// NOTE:` at the campfire filter: every campfire is lit until 13.12.
-  - [ ] Readers: `pub fn idle(&self) -> Vec<(Id, Idle)>`, sorted by `Id` like `hungry()` (`:5054`).
-  - [ ] Scenario tests in `tests/scenario.rs` for AC 1, 3, 4, 5, 6. Build a given idle state from a sim-written save with `idle` edited, never by waiting for the hash to choose it. Read the campfire from `emitters()` (`:5114`); never hardcode a cell.
-- [ ] **Task 3: save and the load validator (AC 7).** UPDATE `crates/sim-core/src/save.rs`, `lib.rs`, `crates/simd/src/main.rs`, `tests/serve.rs`, `crates/sim-core/tests/save_load.rs`.
-  - [ ] `SavedDwarf.idle: Idle` with the no-default NOTE (`save.rs:78-80` shape). `to_save` (`:4287`), `from_save` (`:4385`), and every `SavedDwarf { .. }` literal in the two test files.
-  - [ ] The three refusals in the per-dwarf loop (`main.rs:971`), beside the `arriving` checks (`:1105`, `:1119`). Each refusal test goes through a real daemon Load with a save **the sim wrote** as its positive control.
-  - [ ] Patch `scenarios/saves/*.save` with a throwaway script, not committed: each dwarf gets `"idle": {"Wander": {"until": 0}}` in the encoding `serde` gives the enum.
-- [ ] **Task 4: the wire (AC 8).** UPDATE `crates/protocol/src/lib.rs`, `crates/simd/src/bridge.rs`.
-  - [ ] `pub enum IdleKind { Gather, Nap }` (snake_case) and `Entity.idle` (`:256-276`), pinned in a wire literal that carries `"idle":"nap"`, and the bare-dwarf literal kept byte-identical.
-  - [ ] `dwarf_entities` (`bridge.rs:199`) joins `idle()` and sends `None` for a job holder and for `Wander`. `emitter_entity` sends `None`. One bridge test per value.
-  - [ ] Every `Entity { .. }` literal (Found H).
-- [ ] **Task 5: the clients (AC 8).** UPDATE `crates/client-core/src/lib.rs`, `crates/tui/src/view.rs`, `src/palette.rs`, `crates/gui/src/project.rs`, `src/ingest.rs`, `src/appearance.rs`.
-  - [ ] NEW `pub fn idle_text(entity: &protocol::Entity) -> Option<&'static str>` beside `need_text` (`client-core :90`): `napping`, `by the fire` (only with `state: idle`), else `None`.
-  - [ ] tui: the `z` cell in `palette.rs`, pinned in `every_look_is_pinned` (`:329`) and drawn in the dwarf's tunic colour by the identity override (`view.rs:453-459`); the roster word after the need (`:564-585`); the status counts last (`:537`), only when the world reports them.
-  - [ ] gui: NEW system `pose_idle_dwarf` modelled on `slump_miserable_dwarf` (`project.rs:2869`), registered after it and composed with it and with `nudge_dwarf_for_cut`. `NAP_PITCH` in `appearance.rs` beside `SLUMP_PITCH` (`:314`). The fire-facing yaw by the dig-facing precedent (`:2937`). The selection word in `name_readout_spans` (`ingest.rs:1921`), and the stderr line beside `report_misery_changes` (`:1910`).
-  - [ ] Tests: tui beside the 13.10 need tests (`view.rs:1421`), and one in `tui/tests/client.rs` on the stub server, where the `z` and the status counts follow an entity's `idle` turning `nap`; gui headless beside the slump test in `gui/tests/headless.rs`.
-- [ ] **Task 6: the instruments (AC 4, 10, 11).** UPDATE `crates/simd/src/scenario.rs`, `tests/bench.rs`; NEW `scenarios/idle-two-hundred.json`.
-  - [ ] The end line (`scenario.rs:495-513`) appends ` moved=M stillest=T gather=G nap=N` after `miserable=`. `moved` is the count of dwarves that changed tile during the run and `stillest` is the longest run of ticks any dwarf spent on one tile, both tracked per step outside the timed span (`:415-417`). `gather` and `nap` are counts at the end tick. Check every end-line reader first (`bench.rs:102`, `:200-203`; memory: `new-log-line-breaks-next-line-readers`).
-  - [ ] The idle file (Q7), and an `#[ignore]` release test beside `the_two_hundred_on_256_scenario_does_real_work` (`bench.rs:375`) asserting `moved=200`.
-  - [ ] Instrument tests in `bench.rs` per AC 11, on saves written by `sim_core` in the test.
-  - [ ] **RED first, for each instrument.** Restore each with an edit, never `git checkout --` (memory: `sabotage-restore-trap`).
+  - [x] In the path-follower branch (`:3930-3976`): a `ToFire` dwarf counts `waited` on an occupied tile as an arrival does, and at `ARRIVAL_PATIENCE_TICKS`, or when its path ends or is given up, it becomes `AtFire { until: tick + GATHER_HOLD_TICKS }` with `home` where it stands. Share the arrival's patience code; do not write a second copy.
+  - [x] A `ToFire` dwarf with no `Path` (a `clear_paths` took it, `:2484`) re-plans, as an arrival does.
+  - [x] A job holder's `Idle` is `Wander { until: tick + IDLE_SPELL_TICKS }`, so he starts a full wander spell when the job is gone. Set it at the top of `wander`'s loop where job holders are skipped (`:3916`), so every way of getting a job is covered in one place. An arrival and a miserable jobless dwarf get the same.
+  - [x] `// NOTE:` at the campfire filter: every campfire is lit until 13.12.
+  - [x] Readers: `pub fn idle(&self) -> Vec<(Id, Idle)>`, sorted by `Id` like `hungry()` (`:5054`).
+  - [x] Scenario tests in `tests/scenario.rs` for AC 1, 3, 4, 5, 6. Build a given idle state from a sim-written save with `idle` edited, never by waiting for the hash to choose it. Read the campfire from `emitters()` (`:5114`); never hardcode a cell.
+- [x] **Task 3: save and the load validator (AC 7).** UPDATE `crates/sim-core/src/save.rs`, `lib.rs`, `crates/simd/src/main.rs`, `tests/serve.rs`, `crates/sim-core/tests/save_load.rs`.
+  - [x] `SavedDwarf.idle: Idle` with the no-default NOTE (`save.rs:78-80` shape). `to_save` (`:4287`), `from_save` (`:4385`), and every `SavedDwarf { .. }` literal in the two test files.
+  - [x] The three refusals in the per-dwarf loop (`main.rs:971`), beside the `arriving` checks (`:1105`, `:1119`). Each refusal test goes through a real daemon Load with a save **the sim wrote** as its positive control.
+  - [x] Patch `scenarios/saves/*.save` with a throwaway script, not committed: each dwarf gets `"idle": {"Wander": {"until": 0}}` in the encoding `serde` gives the enum.
+- [x] **Task 4: the wire (AC 8).** UPDATE `crates/protocol/src/lib.rs`, `crates/simd/src/bridge.rs`.
+  - [x] `pub enum IdleKind { Gather, Nap }` (snake_case) and `Entity.idle` (`:256-276`), pinned in a wire literal that carries `"idle":"nap"`, and the bare-dwarf literal kept byte-identical.
+  - [x] `dwarf_entities` (`bridge.rs:199`) joins `idle()` and sends `None` for a job holder and for `Wander`. `emitter_entity` sends `None`. One bridge test per value.
+  - [x] Every `Entity { .. }` literal (Found H).
+- [x] **Task 5: the clients (AC 8).** UPDATE `crates/client-core/src/lib.rs`, `crates/tui/src/view.rs`, `src/palette.rs`, `crates/gui/src/project.rs`, `src/ingest.rs`, `src/appearance.rs`.
+  - [x] NEW `pub fn idle_text(entity: &protocol::Entity) -> Option<&'static str>` beside `need_text` (`client-core :90`): `napping`, `by the fire` (only with `state: idle`), else `None`.
+  - [x] tui: the `z` cell in `palette.rs`, pinned in `every_look_is_pinned` (`:329`) and drawn in the dwarf's tunic colour by the identity override (`view.rs:453-459`); the roster word after the need (`:564-585`); the status counts last (`:537`), only when the world reports them.
+  - [x] gui: NEW system `pose_idle_dwarf` modelled on `slump_miserable_dwarf` (`project.rs:2869`), registered after it and composed with it and with `nudge_dwarf_for_cut`. `NAP_PITCH` in `appearance.rs` beside `SLUMP_PITCH` (`:314`). The fire-facing yaw by the dig-facing precedent (`:2937`). The selection word in `name_readout_spans` (`ingest.rs:1921`), and the stderr line beside `report_misery_changes` (`:1910`).
+  - [x] Tests: tui beside the 13.10 need tests (`view.rs:1421`), and one in `tui/tests/client.rs` on the stub server, where the `z` and the status counts follow an entity's `idle` turning `nap`; gui headless beside the slump test in `gui/tests/headless.rs`.
+- [x] **Task 6: the instruments (AC 4, 10, 11).** UPDATE `crates/simd/src/scenario.rs`, `tests/bench.rs`; NEW `scenarios/idle-two-hundred.json`.
+  - [x] The end line (`scenario.rs:495-513`) appends ` moved=M stillest=T gather=G nap=N` after `miserable=`. `moved` is the count of dwarves that changed tile during the run and `stillest` is the longest run of ticks any dwarf spent on one tile, both tracked per step outside the timed span (`:415-417`). `gather` and `nap` are counts at the end tick. Check every end-line reader first (`bench.rs:102`, `:200-203`; memory: `new-log-line-breaks-next-line-readers`).
+  - [x] The idle file (Q7), and an `#[ignore]` release test beside `the_two_hundred_on_256_scenario_does_real_work` (`bench.rs:375`) asserting `moved=200`.
+  - [x] Instrument tests in `bench.rs` per AC 11, on saves written by `sim_core` in the test.
+  - [x] **RED first, for each instrument.** Restore each with an edit, never `git checkout --` (memory: `sabotage-restore-trap`).
     - Stop counting moves: the bench test must fail on `moved=0`.
     - Make the tui draw a napping dwarf as any other: the tui test must fail.
     - Leave `pose_idle_dwarf` unregistered: the headless test must fail.
-- [ ] **Task 7: the re-pins and the delta (AC 2, 9, 10).**
-  - [ ] End lines on `main` and HEAD for every committed scenario, saved to `13-11-signoff/state-{main,head}-<sha>.txt`. Re-pin each moved assert with its reason (`bench.rs:375` doc comment for the 256² file).
-  - [ ] The cage sweep (`tests/scenario.rs:3009`): re-read `ONE_LEVEL_ISLANDS`, `UNFINISHED` and the late pins by dump. A nap or a hold must not read as a cage: `STILL_BOUND` is 500 and the longest rest is 300.
-  - [ ] `RUNS=5 scripts/tick-bench.sh main HEAD`, saved to `13-11-signoff/tick-bench-main-<sha>.txt`, with the delta table in the Debug Log in 13.10's form. Use `bash -c` with `mapfile` for file lists (memory: `zsh-no-word-split`).
-- [ ] **Task 8: the mutation table (AC 12).** NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`, run saved to `13-11-signoff/`. At least one row each for: the ramp candidates; the x and y leash; the spawn home; the rest jitter; each share boundary of the choice; the `GATHER_RANGE` check; the patience end; the hold's end; the nap's end; rests never chaining; the job-holder reset; each validator arm; the save key; the bridge's `None` for a job holder; the tui `z`; the gui pose registration. Run `audit-mutations.py` before the first code commit: rows in older tables that anchor on `wander`'s step or the spawn stagger will need re-pointing (memory: `deleting-code-retires-rows-in-the-same-commit`).
-- [ ] **Task 9: the seat card (AC 13).** NEW `13-11-signoff/vehicle-card.md` in 13.10's skeleton: the run in the seat's form; what to watch in a fresh game with no orders at fast4x (wanderers taking ramps, the ring at the fire, nappers, the crew growing); one question on "not boring", one on each pose, one on the tui look; the sitting in Wolf's words.
-- [ ] **Task 10: the gate.** `RUST_TEST_THREADS=1 scripts/gate.sh`, once, at PR (memory: `gate-ooms-at-default-parallelism`).
+- [x] **Task 7: the re-pins and the delta (AC 2, 9, 10).**
+  - [x] End lines on `main` and HEAD for every committed scenario, saved to `13-11-signoff/state-{main,head}-<sha>.txt`. Re-pin each moved assert with its reason (`bench.rs:375` doc comment for the 256² file).
+  - [x] The cage sweep (`tests/scenario.rs:3009`): re-read `ONE_LEVEL_ISLANDS`, `UNFINISHED` and the late pins by dump. A nap or a hold must not read as a cage: `STILL_BOUND` is 500 and the longest rest is 300.
+  - [x] `RUNS=5 scripts/tick-bench.sh main HEAD`, saved to `13-11-signoff/tick-bench-main-<sha>.txt`, with the delta table in the Debug Log in 13.10's form. Use `bash -c` with `mapfile` for file lists (memory: `zsh-no-word-split`).
+- [x] **Task 8: the mutation table (AC 12).** NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`, run saved to `13-11-signoff/`. At least one row each for: the ramp candidates; the x and y leash; the spawn home; the rest jitter; each share boundary of the choice; the `GATHER_RANGE` check; the patience end; the hold's end; the nap's end; rests never chaining; the job-holder reset; each validator arm; the save key; the bridge's `None` for a job holder; the tui `z`; the gui pose registration. Run `audit-mutations.py` before the first code commit: rows in older tables that anchor on `wander`'s step or the spawn stagger will need re-pointing (memory: `deleting-code-retires-rows-in-the-same-commit`).
+- [x] **Task 9: the seat card (AC 13).** NEW `13-11-signoff/vehicle-card.md` in 13.10's skeleton: the run in the seat's form; what to watch in a fresh game with no orders at fast4x (wanderers taking ramps, the ring at the fire, nappers, the crew growing); one question on "not boring", one on each pose, one on the tui look; the sitting in Wolf's words.
+- [x] **Task 10: the gate.** `RUST_TEST_THREADS=1 scripts/gate.sh`, once, at PR (memory: `gate-ooms-at-default-parallelism`).
 
 ## Verification
 
@@ -299,11 +299,73 @@ The seat run lives on the vehicle card (Task 9), in the seat's form: WSL `simd 7
 
 ### Agent Model Used
 
+claude-opus-5-5 (Claude Code, direct, in the session that created the story), as Wolf ruled at Task 0.
+
 ### Debug Log References
+
+- **Commits:** `a0b9004f` sim, save, validator, wire; `89fb8720` clients; `3d385251` bench end line and the idle file; `0fa7e7d7` three pinning tests, the mutation table and the signoff; `873e632f` the leash test held for 2,000 ticks (mutation row 3); `17350e28` and `f662a51b` three pixel guards re-pinned after the full gate.
+- **#227 and #186, red first.** The one-level-island test (`an_idle_dwarf_on_a_one_level_island_leaves_it_by_the_ramp`) failed on the old step at 500 ticks. Measured on HEAD: `idle-two-hundred` ends `moved=200 stillest=635 gather=36 nap=17` (on `main`, 0 of 200 moved).
+- **Measured bounds.** `IDLE_STILL_BOUND` 1,000 against a measured 635 (a walk, a hold and a nap back to back). `CROWD_SETTLE_BOUND` 200 against 110 ticks for all 200 to hold, `CROWD_FREE_BOUND` 800 against 506 for all to move again; none gave up for want of a route.
+- **Re-pins, each with its reason beside it in the test:**
+  - `idle_dwarves_stay_standable_and_inside_the_camp`: bound 6, no level check (ramps), and every dwarf must move.
+  - `a_busy_crew_never_shares_a_tile_and_still_works`: one channel mark (68,65,9) is left, by #187 (wall-in refusals, read by probe: the miner seals himself). `main` cleared all 25 at t1,250.
+  - `a_fallen_stone_never_lands_on_a_dwarf`: dwarf 0 held with `cooldown = 1` (#186 let him step off the drop cell).
+  - `a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark`: the eater held in a nap; "nearest" read by walking (`walk_steps`). Two bushes tie at 4 steps; which one he takes is the sim's.
+  - Cage sweep: `ONE_LEVEL_ISLANDS` is empty (all three #186 cages gone). `UNFINISHED` is now `[(6,6,3), (11,6,7), (13,6,1)]`: the first two are slow (finished t4,313 and t4,500), (13,6,1) is stuck. `UNFINISHED_LATE` is `[(13,6,1)]`: stone 57 lies on the mark, so the channel has no work position (#218's shape).
+  - `wander_rest_is_ten_ticks` became `a_wander_step_rests_ten_ticks_plus_its_seeded_pause`; `dwarves_stay_standable_and_near_home` checks wander steps against the dwarf's own home, ramps counted as ground.
+  - tui: three status pins gain `  fire 0  nap 0`; the 80-column worst case is 61.
+  - serve: the out-of-bounds home log reads y 65 (dwarf 0's spawn cell), was 64 (the camp).
+  - bench.rs doc comment for the 256² file: `done=dig:277,cut:90 stored=52 cells=2172 foraged=31 food=23 eaten=33 hungry=12 miserable=0 moved=200`.
+- **End lines** (`13-11-signoff/state-main-91a58410.txt`, `state-head-3d385251.txt`). Every committed scenario differs, because idle dwarves now stand elsewhere when they claim. Each moved figure is the work landing in another order; no assert pins them except the 256² test's floors, which hold. Two stillness readings were traced to pre-existing stalls, not 13.11:
+  - `dig-loop` `stillest=8740`: dwarves 2 and 4 are walled in at (55,63,7) and (55,64,7) by stones at (56,64,8), (54,63,8) and (54,64,6). On `main` the same two are caged on the same tiles from t9,063.
+  - `seat-slow` `stillest=3000`: dwarf 2 is mid-clear (stone 138 to (68,51,10)) holding Dig (69,49,10) and never steps. On `main` the same dwarf is stuck 2,975 of the 3,000 ticks before he frees.
+- **AC 10, bench delta** (`13-11-signoff/tick-bench-main-3d385251.txt`, `RUNS=5`, main `91a58410` vs `3d385251`, every file from this checkout):
+  - 11 of 13 rows are within floor; `two-hundred-on-256` reads 5.100 to 5.076 ms, −0.5% (NFR12 holds).
+  - `idle-two-hundred` reads 0.0520 to 0.0849 ms, **+63.2% BEYOND FLOOR** (control −0.4%). Expected: on `main` nobody moves. Under Q7's line (accept while under 2 ms). For Wolf to rule.
+  - `they-keep-coming` reads 0.1011 to 0.1072 ms, **+6.0% BEYOND FLOOR** (control +0.1%, floors 3.9/3.7/3.2%): its 200 arrivals now have idle life once they have walked in.
+- **Mutations** (`13-11-signoff/mutate-13-11-0fa7e7d7.txt`): 25 of 26 KILLED. Row 3 (the y leash gone) SURVIVED: at 200 ticks a dwarf takes about 15 steps, too few to stray past 5 cells on y. The test now holds every dwarf in one wander spell for 2,000 ticks (`873e632f`); rows 2 and 3 re-run KILLED (`mutate-leash-873e632f.txt`). Rows 24-26 are Task 6's instrument REDs.
+- **Older rows re-pointed** (`mutate-rerun-0fa7e7d7.txt`, run, not only audited): 2-2 cooldown; 13-10 #52; 13-8 #11; 3-2 job-holder skip; 5-1 spawn home (inverted: the row now puts the camp home back); 74 wander's blocked set; 12-2 roster and glyph (×2). 8 of 8 KILLED. `audit-mutations.py`: 1,180 rows, every literal matches.
+- **Full gate at `873e632f`: RED** (`gate-full-873e632f.txt`, 2,221 s). Three pixel guards failed; everything else passed. All three read where idle dwarves stand when the world freezes, not the effect each guards:
+  - `the_startup_line_reports_the_resolved_asset_source`: the disk run read `meshes=4`, not 5. Both runs shared one daemon, so the second started later, and a dwarf had climbed above `--z 9` (#186). Fix: one fresh daemon per run, as every other capture has (`17350e28`).
+  - `select_frames_a_different_dwarf_per_id_and_wears_his_own_colour`: dwarf 2's window fell on his pack (margin −0.006). Both selected dwarves are now framed from behind in one pose, so one skirt window (640,314,656,330) serves both: shipped 0.044 / 0.049, a scratch all-red build −0.003 / −0.007 against the 0.03 floor (`17350e28`).
+  - `dof_keeps_depth_separation_at_distance_40`: ratio 2.93 against 3.0. The far-ridge fall is 0.521 on every run (`main` and HEAD); only the camp window's fall moved (0.158 on `main` to 0.178), because the dwarf sprites carry much of its fine detail. Wolf ruled: hold the crew (the guard saves, sets every dwarf `AtFire` for good, loads, checks all load as `gather`) and set the bar from that reading. Held, it reads 2.775 every run; bar 2.5 (Wolf's option 1). A focus pushed to twice the distance reads 0.651 (scratch build, crew held) (`f662a51b`).
+- **Full gate at `f662a51b`: GREEN** (`gate-full-f662a51b.txt`, 2,199 s, `RUST_TEST_THREADS=1`).
+- **Fast-tier catches:** a lost newline in `main.rs` (fmt), and clippy's `needless_range_loop` in the rest-chain test.
 
 ### Completion Notes List
 
+- **Sim (Tasks 1-2).**
+  - Wander's step draws from `astar_neighbours`, so it takes ramps (#186). It keeps the x/y leash to `home` and the `occupied` filter.
+  - `home` is each dwarf's spawn cell (#227).
+  - A step rests `WANDER_REST_TICKS` plus `idle_choice(..) / 100 % WANDER_PAUSE_TICKS`, only after a real step: a dwarf with nowhere to go looks again at the old pace, so one asked out of a worker's way is not delayed (the dead-end miner test caught a version that always added it).
+  - `pub enum Idle { Wander, ToFire, AtFire, Nap }` is on every dwarf. The choice is `idle_choice % 100` (nap from 85, gather from 60). Gathering takes the nearest campfire within `GATHER_RANGE` and walks to `goal_box`, the arrival's goal set (now one helper for both).
+  - A gatherer shares the arrival's patience count; out of patience, at path end or on a blocked route, it holds (`end_gather_walk`). A rest always ends in a full wander spell.
+  - A job holder, an arrival and a miserable dwarf are reset to a fresh spell at the top of `wander`.
+- **Save and validator (Task 3).** `SavedDwarf.idle` with no default. simd refuses: a walk to a cell with no campfire, a walk that has waited out its patience, a job holder in any activity but wander. The four committed saves were patched by a throwaway script (not committed).
+- **Wire (Task 4).** `Entity.idle: Option<IdleKind>` (`gather`, `nap`), `None` for a wanderer, a job holder (or clearing miner) and every emitter. The bare-dwarf literal is byte-identical.
+- **Clients (Task 5).**
+  - `client_core::idle_text`: `napping`, or `by the fire` only with `state: idle`.
+  - tui: `NAP_GLYPH` `z` in the tunic (or misery) colour; the roster word after any need; `fire F  nap N` last on the status line.
+  - **Decision:** the counts show whenever the map holds a dwarf. The wire sends nothing for a wanderer, so no client can tell "nobody idle" from "this world does not report idle"; showing them only when someone is idle would flicker. Noted in code.
+  - gui: `pose_idle_dwarf` pitches a napper back `NAP_PITCH` 85° on top of the slump's rotation, registered right after it. The fire-facing turn rides `DwarfHeadings`' dig precedent (`fire_yaw` beside `dig_yaw`), so a dwarf turns only once drawn at his cell. The selection word and `gui dwarf N idle gather|nap|off` on stderr.
+- **Instruments (Task 6).** The end line appends ` moved=M stillest=T gather=G nap=N`, tracked outside the timed span; every reader looks fields up by key. `scenarios/idle-two-hundred.json` and an ignored release test pinning `moved=200`.
+- **Seat (Task 9).** `13-11-signoff/vehicle-card.md`: one fresh-game run with no orders, four questions.
+- **Not in this story:** the stone-caged pair in `dig-loop` and the clearing stall in `seat-slow` (pre-existing, above); no issue filed, both are #218 / known seat-save shapes. The stderr idle line's registration has no test (its lines are unit-tested), as with 13.10's misery line.
+
 ### File List
+
+- `crates/sim-core/src/lib.rs`, `crates/sim-core/src/save.rs`
+- `crates/sim-core/tests/scenario.rs`, `crates/sim-core/tests/save_load.rs`
+- `crates/protocol/src/lib.rs`
+- `crates/simd/src/main.rs`, `crates/simd/src/bridge.rs`, `crates/simd/src/scenario.rs`
+- `crates/simd/tests/serve.rs`, `crates/simd/tests/bench.rs`
+- `crates/client-core/src/lib.rs`
+- `crates/tui/src/palette.rs`, `crates/tui/src/view.rs`, `crates/tui/tests/client.rs`
+- `crates/gui/src/appearance.rs`, `crates/gui/src/project.rs`, `crates/gui/src/ingest.rs`, `crates/gui/src/capture.rs`, `crates/gui/tests/headless.rs`, `crates/gui/tests/capture.rs`, `crates/gui/tests/pixel_guard.rs`
+- NEW `scenarios/idle-two-hundred.json`; `scenarios/saves/{12-11-dig-loop-patched,12-12-seat-loop,12-12-seat-slow,no-food}.save`
+- NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-8,13-10}.sh`
+- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`
+- `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`
 
 ## Change Log
 
@@ -311,3 +373,5 @@ The seat run lives on the vehicle card (Task 9), in the seat's form: WSL `simd 7
 |---|---|
 | 2026-12-07 | Story created (claude-fable-5-2) on `story-13-11-idle-at-the-fire` off `main` `91a58410`. Task 0 Q1–Q7 open for Wolf. Baseline measured: 0 of 200 idle dwarves move on a 256² world (#227 reproduced). |
 | 2026-12-07 | Task 0 ruled by Wolf: Q1–Q7 all (a); timing tuned later. Implementer claude-opus-5-5. |
+| 2026-12-07 | Dev (claude-opus-5-5): Tasks 1-9 done at `873e632f`. 26 of 26 mutation rows killed (row 3 after a strengthened test), 8 re-pointed older rows killed. Bench: `idle-two-hundred` +63% (0.052 to 0.085 ms) and `they-keep-coming` +6% beyond floor, for Wolf; `two-hundred-on-256` within floor. |
+| 2026-12-07 | Full gate RED at `873e632f` on three pixel guards that read where idle dwarves stand; re-pinned (`17350e28`, `f662a51b`; DoF guard: crew held, bar 2.5, Wolf's ruling). Full gate GREEN at `f662a51b`. Status → review. |

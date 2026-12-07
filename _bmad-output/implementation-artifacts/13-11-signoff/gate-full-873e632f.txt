@@ -1,0 +1,54 @@
+frostvein gate
+  cargo fmt --check           ok  1s
+  cargo clippy -D warnings    ok  3s
+  cargo test                  ok  686s
+  cargo test (release real-work scenario)ok  30s
+  cargo test (pixel guards)   FAILED  1465s
+test haze_lifts_and_softens_the_far_valley_without_swallowing_the_sky ... ok
+test night_turns_into_day_on_the_rendered_frame ... ok
+test select_frames_a_different_dwarf_per_id_and_wears_his_own_colour ... FAILED
+test switching_every_light_off_darkens_the_frame_and_leaves_no_emitter_glowing ... ok
+test the_dwarf_startup_line_reports_what_was_actually_drawn ... ok
+test the_perf_log_names_the_run_that_produced_it ... ok
+test the_startup_line_reports_the_resolved_asset_source ... FAILED
+
+failures:
+
+---- dof_keeps_depth_separation_at_distance_40 stdout ----
+AC4 pixel guard (Rec.601): far 6.0005->2.8751 (0.521), camp 7.9546->6.5415 (0.178), ratio=2.932
+
+thread 'dof_keeps_depth_separation_at_distance_40' (170077) panicked at crates/gui/tests/pixel_guard.rs:632:5:
+distance-40 far/camp fractional ratio 2.932 is below 3
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- select_frames_a_different_dwarf_per_id_and_wears_his_own_colour stdout ----
+--select guard: window change 5.277; dwarf 0 (purple) chromaticity [0.38495794, 0.31218147, 0.30286056] margin 0.0168; dwarf 2 (red) [0.3802088, 0.32780942, 0.29198176] margin -0.0059
+
+thread 'select_frames_a_different_dwarf_per_id_and_wears_his_own_colour' (172215) panicked at crates/gui/tests/pixel_guard.rs:801:5:
+dwarf 0's tunic (purple) is not nearer purple than dwarf 2's is: margin 0.0168
+
+---- the_startup_line_reports_the_resolved_asset_source stdout ----
+AC6 source line: embedded "gui dwarves: meshes=5 scenes_loaded=true source=embedded" / disk "gui dwarves: meshes=4 scenes_loaded=true source=disk:/workspace/projects/frostvein/assets"
+
+thread 'the_startup_line_reports_the_resolved_asset_source' (174804) panicked at crates/gui/tests/pixel_guard.rs:1400:5:
+assertion `left == right` failed: under --assets the line must name the directory actually read -- and `scenes_loaded=true` is the half that cannot be faked by printing a different string
+  left: "gui dwarves: meshes=4 scenes_loaded=true source=disk:/workspace/projects/frostvein/assets"
+ right: "gui dwarves: meshes=5 scenes_loaded=true source=disk:/workspace/projects/frostvein/assets"
+
+
+failures:
+    dof_keeps_depth_separation_at_distance_40
+    select_frames_a_different_dwarf_per_id_and_wears_his_own_colour
+    the_startup_line_reports_the_resolved_asset_source
+
+test result: FAILED. 14 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1450.49s
+
+error: test failed, to rerun pass `-p gui --test pixel_guard`
+  tui has no sim-core edge                ok
+  client-core has no sim-core edge        ok
+  gui has no sim-core edge                ok
+  metrics ledger tests        ok  0s
+  bench tests                 ok  18s
+  mutation tables still apply ok  16s
+reaped 2 stale build artifacts from target (0.0 GB)
+GATE RED  2221s
