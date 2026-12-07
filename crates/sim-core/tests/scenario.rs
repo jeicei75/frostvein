@@ -253,9 +253,11 @@ fn stored_count_skips_a_stone_carried_over_a_pile_tile() {
 // 5), wander leashes it within 3 of that home on x and y and climbs ramps, and a gatherer ends its
 // walk within 3 of the fire, which is the camp. So "inside the camp" is twice the radius, on any
 // level. Was: within 3 of the camp, on the camp's level.
+// 13.11 Amendment 1 re-pin: the embark crew keeps its spawn homes (only arrivals are scattered),
+// and the leash is `WANDER_LEASH` 8, so the bound is 3 + 8. A walk to the fire keeps his home.
 #[test]
 fn idle_dwarves_stay_standable_and_inside_the_camp() {
-    const BOUND: i32 = 6;
+    const BOUND: i32 = 11;
     let mut world = World::generate(42, Dims::DEFAULT);
     let camp = world.camp_origin();
     let start: Vec<Pos> = world.dwarves().iter().map(|(_, pos, ..)| *pos).collect();
@@ -3137,7 +3139,10 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.11 re-pin (idle life moves where the idle crew stands, so the cut order moves; was
     // [(4,6,1), (11,6,7), (12,6,3), (13,6,5)]), each read by probe to 16,000. (6,6,3) and (11,6,7)
     // are SLOW, not stuck: finished at t4,313 and t4,500. (13,6,1) is stuck: `UNFINISHED_LATE`.
-    const UNFINISHED: [(u64, i32, usize); 3] = [(6, 6, 3), (11, 6, 7), (13, 6, 1)];
+    // 13.11 Amendment 1 re-pin (was [(6,6,3), (11,6,7), (13,6,1)]): idle dwarves wander a leash
+    // of 8 now, so they stand elsewhere when claims are made. (6,6,3) and (13,6,1) finish inside
+    // the 4,000; (11,6,3) is SLOW, not stuck: read by probe, finished at t4,146.
+    const UNFINISHED: [(u64, i32, usize); 1] = [(11, 6, 3)];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -3172,7 +3177,9 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // (13,6,1) mark (97,60,22), channel: nobody claims it in the last 1,000 ticks. Stone 57 lies ON
     // the mark, so the target is not standable and the channel has no work position (the NOTE at
     // `work_positions`' Channel arm); 15 loose stones lie within 2 cells of it. #218's shape.
-    const UNFINISHED_LATE: [(u64, i32, usize); 1] = [(13, 6, 1)];
+    // 13.11 Amendment 1 re-pin (was [(13, 6, 1)]): none left. (13,6,1) now finishes inside the
+    // 4,000. Which run lands on #218's shapes is timing.
+    const UNFINISHED_LATE: [(u64, i32, usize); 0] = [];
     let mut runs = 0;
     let mut frozen = Vec::new();
     let mut unfinished = Vec::new();
@@ -4815,9 +4822,25 @@ fn a_carried_stone_is_always_set_down_beside_its_carrier() {
                 .into_iter()
                 .filter_map(|(_, item)| item)
                 .collect();
+            // 13.11 Amendment 1 re-pin: the NOTE above's case, a hauler whose delivery is refused,
+            // is left out by name: his Haul job got its retry on this tick. Probed at delay 15,
+            // t1510: hauler 3 at (64,67,9) held stone 20 with every pile cell taken, and
+            // `release_claim` set it down at (63,65,9), stones and a dwarf on every nearer tile.
+            // The amendment's idle timing moved this run onto it (#238). A miner's let-go, the
+            // 12.11 defect this test is for, is still caught.
+            let refused: BTreeSet<u32> = world
+                .jobs()
+                .into_iter()
+                .filter(|job| job.retry_after > world.tick())
+                .filter_map(|job| match job.kind {
+                    JobKind::Haul { item } => Some(item),
+                    _ => None,
+                })
+                .collect();
             for (item, was) in &carried {
                 let now = items[item];
                 if !held.contains(item)
+                    && !refused.contains(item)
                     && ((now.x - was.x).abs().max((now.y - was.y).abs()) > 1
                         || (now.z - was.z).abs() > 1)
                 {
@@ -7400,7 +7423,7 @@ fn an_idle_crew_wanders_gathers_at_the_fire_and_naps() {
                         "a dwarf holds 'by the fire' at {pos:?}, fire {fire:?}"
                     );
                 }
-                sim_core::Idle::ToFire { .. } => {}
+                sim_core::Idle::ToFire { .. } | sim_core::Idle::ToHome { .. } => {}
             }
         }
     }
@@ -7696,4 +7719,133 @@ fn a_dwarf_beyond_the_gather_range_never_walks_to_the_fire() {
         !gathers(away),
         "from {far:?} he walked to the fire at {fire:?}"
     );
+}
+
+// 13.11 Amendment 1 (A2, Wolf at the seat: "200 dwarves next to fireplace is too much"): each
+// arrival walks in to his own seeded home spot 10-40 cells from the camp, not to the camp. His
+// walk ends within 3 of the spot, so his home lies 7-43 out. Was: every arrival's home within a few
+// cells of the camp, the mass at the fire.
+#[test]
+fn arrivals_walk_in_to_homes_scattered_round_the_camp() {
+    let world = World::generate_with_arrivals(sim_core::DEFAULT_SEED, Dims::FRESH, 5);
+    let camp = world.camp_origin();
+    let mut world = world;
+    for _ in 0..6_000 {
+        world.step();
+    }
+    let save = world.to_save();
+    let out = |pos: Pos| (pos.x - camp.x).abs().max((pos.y - camp.y).abs());
+    let settled: Vec<Pos> = save
+        .dwarves
+        .iter()
+        .filter(|dwarf| dwarf.id > 4 && dwarf.arriving.is_none())
+        .map(|dwarf| dwarf.home)
+        .collect();
+    // Vacuity: several groups walked in.
+    assert!(
+        settled.len() >= 20,
+        "only {} arrivals settled",
+        settled.len()
+    );
+    for home in &settled {
+        assert!(
+            (7..=43).contains(&out(*home)),
+            "an arrival's home {home:?} lies {} from the camp {camp:?}",
+            out(*home)
+        );
+    }
+    // Positive, the spread: the homes are many and reach the far half of the ring.
+    let distinct: BTreeSet<Pos> = settled.iter().copied().collect();
+    assert!(
+        distinct.len() * 10 >= settled.len() * 9,
+        "homes repeat: {} distinct of {}",
+        distinct.len(),
+        settled.len()
+    );
+    assert!(
+        settled.iter().any(|home| out(*home) >= 25),
+        "no home lies 25 or more from the camp: {settled:?}"
+    );
+}
+
+// 13.11 Amendment 1 (A4): at most `FIRE_CAP` (8) dwarves walk to or stand by the fire; a dwarf who
+// would gather while it is full wanders instead. Was: any number (36 at once on this world).
+#[test]
+fn the_fire_never_draws_more_than_eight() {
+    let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
+    let mut most = 0;
+    for _ in 0..3_000 {
+        world.step();
+        let gathering = world
+            .idle()
+            .into_iter()
+            .filter(|(_, idle)| {
+                matches!(
+                    idle,
+                    sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. }
+                )
+            })
+            .count();
+        assert!(
+            gathering <= 8,
+            "{gathering} dwarves gather at tick {}",
+            world.tick()
+        );
+        most = most.max(gathering);
+    }
+    // Positive: the fire fills to its cap, so the cap is what holds the rest back.
+    assert_eq!(most, 8, "the fire never filled");
+}
+
+// 13.11 Amendment 1 (A1): a walk to the fire never moves a dwarf's home, and after his stand he
+// walks back to it. Was: the cell where the walk ended became his home, so after one stand he
+// lived by the fire for good.
+#[test]
+fn a_gatherer_keeps_his_home_and_walks_back_to_it() {
+    let world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 5);
+    let camp = world.camp_origin();
+    let fire = world
+        .emitters()
+        .into_iter()
+        .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+        .unwrap()
+        .1;
+    // A standable cell 20 east of the camp, on the surface there.
+    let far = (0..32)
+        .rev()
+        .map(|z| Pos {
+            x: camp.x + 20,
+            y: camp.y,
+            z,
+        })
+        .find(|pos| is_standable(&world, *pos))
+        .expect("standable ground 20 east of the camp");
+    let mut world = edited(world, |save| {
+        let dwarf = &mut save.dwarves[0];
+        dwarf.pos = far;
+        dwarf.home = far;
+        dwarf.idle = sim_core::Idle::ToFire { fire, waited: 0 };
+    });
+    let mut stood = false;
+    let mut back_after_stand = false;
+    for _ in 0..3_000 {
+        world.step();
+        let save = world.to_save();
+        let dwarf = &save.dwarves[0];
+        assert_eq!(dwarf.home, far, "his home moved at tick {}", world.tick());
+        if matches!(dwarf.idle, sim_core::Idle::AtFire { .. }) {
+            stood = true;
+            assert!(
+                (dwarf.pos.x - fire.x).abs() <= 6 && (dwarf.pos.y - fire.y).abs() <= 6,
+                "he stands 'by the fire' at {:?}",
+                dwarf.pos
+            );
+        }
+        if stood && (dwarf.pos.x - far.x).abs() <= 8 && (dwarf.pos.y - far.y).abs() <= 8 {
+            back_after_stand = true;
+            break;
+        }
+    }
+    assert!(stood, "he never stood by the fire");
+    assert!(back_after_stand, "he never walked back home");
 }

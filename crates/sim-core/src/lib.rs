@@ -38,6 +38,15 @@ const STREAM_ORE: u64 = 0x4f52_455f_5f5f_5f5f; // "ORE_____"
 const STREAM_ARRIVAL: u64 = 0x4152_5249_5641_4c53; // "ARRIVALS"
 const STREAM_PLANTS: u64 = 0x504c_414e_5453_5f5f; // "PLANTS__"
 const WANDER_RADIUS: i32 = 3;
+/// 13.11 Amendment 1 (A3): how far on x and y an idle dwarf wanders from his home. Split from
+/// `WANDER_RADIUS`, which stays the size of the walk-in and fire goal boxes.
+const WANDER_LEASH: i32 = 8;
+/// 13.11 Amendment 1 (A2): each dwarf's home spot lies this many cells (on x or y) from the camp.
+const HOME_RING: std::ops::RangeInclusive<i32> = 10..=40;
+/// 13.11 Amendment 1 (A4): at most this many dwarves walk to or stand by the fire.
+// NOTE: one count over every campfire; there is only the camp's until a second fire exists.
+const FIRE_CAP: usize = 8;
+const STREAM_HOME: u64 = 0x484f_4d45_5350_4f54; // "HOMESPOT"
 /// 13.8: ticks between arriving groups (100 s at 1x). The first group appears at this tick.
 pub const ARRIVAL_PERIOD: u64 = 1_000;
 /// 13.8: a group's size, drawn uniformly, then capped at what `CREW_CAP` leaves.
@@ -398,6 +407,9 @@ pub enum Idle {
     AtFire { until: u64 },
     /// Napping on its tile until `until`.
     Nap { until: u64 },
+    /// 13.11 Amendment 1 (A1): walking back to his own home from beyond `WANDER_LEASH` (after a
+    /// stand by the fire, say); `waited` counts ticks on an occupied next tile, as `ToFire` does.
+    ToHome { waited: u32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
@@ -3961,6 +3973,11 @@ fn wander(
         .filter(|(_, emitter)| emitter.0 == LightKind::Campfire)
         .map(|(pos, _)| *pos)
         .collect();
+    // 13.11 Amendment 1 (A4): who walks to or stands by the fire, against `FIRE_CAP`.
+    let mut gathering = dwarves
+        .iter()
+        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. } | Idle::AtFire { .. }))
+        .count();
 
     for (
         entity,
@@ -3994,7 +4011,7 @@ fn wander(
             wander.cooldown -= 1;
             // 13.11 (Q4): a gatherer reads as walking between its steps, so a client can tell the
             // walk to the fire (`walk`) from the stand by it (`idle`).
-            *state = if matches!(*idle, Idle::ToFire { .. }) {
+            *state = if matches!(*idle, Idle::ToFire { .. } | Idle::ToHome { .. }) {
                 JobState::Walk
             } else {
                 JobState::Idle
@@ -4006,12 +4023,19 @@ fn wander(
         // An idle dwarf with a `Path` is leaving someone's way (`resolve_blocked_step`), walking
         // in, or walking to the fire: it follows the path at the step pace, waits while the next
         // tile is occupied, draws no random number, and on arrival calls the tile it reached home.
+        // 13.11 Amendment 1 (A1): only a wanderer's path (an exit path, or his walk-in) moves his
+        // home. A walk to the fire or back home never does, nor a stander or napper asked out of
+        // someone's way: a dwarf beyond his leash walks home on his own.
+        let keeps_home = !matches!(*idle, Idle::Wander { .. });
         if let Some(mut path) = path {
             *state = JobState::Idle;
             if let Some(&next) = path.0.first() {
                 // An item landed on the route after it was planned: give the route up and stay.
+                // A walk home plans again next tick, round the item.
                 if blocked.contains(&next) {
-                    wander.home = here;
+                    if !keeps_home {
+                        wander.home = here;
+                    }
                     commands.entity(entity).remove::<Path>();
                     end_gather_walk(&mut idle, tick);
                     continue;
@@ -4022,7 +4046,8 @@ fn wander(
                     // does a gatherer's, which is how a crowd spreads round the fire.
                     let waited = if let Some(arriving) = arriving.as_deref_mut() {
                         Some(&mut arriving.waited)
-                    } else if let Idle::ToFire { waited, .. } = &mut *idle {
+                    } else if let Idle::ToFire { waited, .. } | Idle::ToHome { waited } = &mut *idle
+                    {
                         Some(waited)
                     } else {
                         None
@@ -4030,10 +4055,20 @@ fn wander(
                     if let Some(waited) = waited {
                         *waited += 1;
                         if *waited >= ARRIVAL_PATIENCE_TICKS {
-                            wander.home = here;
+                            *waited = 0;
                             commands.entity(entity).remove::<Path>();
-                            commands.entity(entity).remove::<Arriving>();
-                            end_gather_walk(&mut idle, tick);
+                            match *idle {
+                                // A gatherer holds by the fire where he got to, keeping his home.
+                                Idle::ToFire { .. } => end_gather_walk(&mut idle, tick),
+                                // A walk home keeps his home and plans again next tick, round the
+                                // dwarves in the way (the `ToHome` arm below).
+                                Idle::ToHome { .. } => {}
+                                // An arrival's walk ends here, and he lives here now.
+                                _ => {
+                                    wander.home = here;
+                                    commands.entity(entity).remove::<Arriving>();
+                                }
+                            }
                         }
                     }
                     continue;
@@ -4041,7 +4076,7 @@ fn wander(
                 if let Some(arriving) = arriving.as_deref_mut() {
                     arriving.waited = 0;
                 }
-                if let Idle::ToFire { waited, .. } = &mut *idle {
+                if let Idle::ToFire { waited, .. } | Idle::ToHome { waited } = &mut *idle {
                     *waited = 0;
                 }
                 path.0.remove(0);
@@ -4052,7 +4087,12 @@ fn wander(
                 *state = JobState::Walk;
             }
             if path.0.is_empty() {
-                wander.home = *pos;
+                if !keeps_home {
+                    wander.home = *pos;
+                }
+                if matches!(*idle, Idle::ToHome { .. }) {
+                    *idle = fresh_spell;
+                }
                 commands.entity(entity).remove::<Path>();
                 // 13.8: this branch also walks exit paths (`resolve_blocked_step`, `step_aside`),
                 // which end anywhere. An arrival's walk is over only if it now stands near `to`;
@@ -4118,11 +4158,29 @@ fn wander(
                     Some(route) if !route.is_empty() => {
                         commands.entity(entity).insert(Path(route));
                     }
-                    Some(_) => {
-                        wander.home = here;
-                        end_gather_walk(&mut idle, tick);
-                    }
+                    Some(_) => end_gather_walk(&mut idle, tick),
                     None => *idle = fresh_spell,
+                }
+                continue;
+            }
+            // Its walk home's `Path` was taken (`clear_paths`, an item on the route, a dwarf in the
+            // way past the patience): plan it again, round the dwarves standing now if it can.
+            Idle::ToHome { .. } => {
+                let goals = goal_box(&terrain, &blocked, wander.home);
+                let mut around = blocked.clone();
+                around.extend(occupied.iter().copied().filter(|cell| *cell != here));
+                match astar(&terrain, &around, here, &goals)
+                    .or_else(|| astar(&terrain, &blocked, here, &goals))
+                {
+                    Some(route) if !route.is_empty() => {
+                        commands.entity(entity).insert(Path(route));
+                    }
+                    Some(_) => *idle = fresh_spell,
+                    // No way back: he lives where he is now.
+                    None => {
+                        wander.home = here;
+                        *idle = fresh_spell;
+                    }
                 }
                 continue;
             }
@@ -4135,7 +4193,8 @@ fn wander(
                     *state = JobState::Idle;
                     continue;
                 }
-                if roll >= 60 {
+                // A4: a full fire turns a gatherer into a wanderer.
+                if roll >= 60 && gathering < FIRE_CAP {
                     let nearest = fires
                         .iter()
                         .filter(|fire| {
@@ -4153,7 +4212,7 @@ fn wander(
                             &goal_box(&terrain, &blocked, fire),
                         ) {
                             Some(route) if route.is_empty() => {
-                                wander.home = here;
+                                gathering += 1;
                                 *idle = Idle::AtFire {
                                     until: tick + GATHER_HOLD_TICKS,
                                 };
@@ -4161,6 +4220,7 @@ fn wander(
                                 continue;
                             }
                             Some(route) => {
+                                gathering += 1;
                                 commands.entity(entity).insert(Path(route));
                                 *idle = Idle::ToFire { fire, waited: 0 };
                                 continue;
@@ -4174,6 +4234,25 @@ fn wander(
             }
             Idle::Wander { .. } => {}
         }
+        // 13.11 Amendment 1 (A1): beyond his leash (back from the fire, or a home spot he has not
+        // reached yet) a wanderer walks home first; no wander step could take him there.
+        let home = wander.home;
+        if (here.x - home.x).abs() > WANDER_LEASH || (here.y - home.y).abs() > WANDER_LEASH {
+            match astar(
+                &terrain,
+                &blocked,
+                here,
+                &goal_box(&terrain, &blocked, home),
+            ) {
+                Some(route) if !route.is_empty() => {
+                    commands.entity(entity).insert(Path(route));
+                    *idle = Idle::ToHome { waited: 0 };
+                    continue;
+                }
+                // No way back (or none inside the node budget): he lives where he is now.
+                _ => wander.home = here,
+            }
+        }
         // 13.11 (#186): the candidates are A*'s own neighbours, so wander takes a ramp up or down
         // like any walk. The leash to `home` is on x and y only. The order is A*'s, and the draw
         // indexes into it, so it is a sim outcome: do not reorder it.
@@ -4181,8 +4260,8 @@ fn wander(
             .into_iter()
             // FR49: one dwarf per tile, so a tile another dwarf stands on is not a candidate.
             .filter(|p| {
-                (p.x - wander.home.x).abs() <= WANDER_RADIUS
-                    && (p.y - wander.home.y).abs() <= WANDER_RADIUS
+                (p.x - wander.home.x).abs() <= WANDER_LEASH
+                    && (p.y - wander.home.y).abs() <= WANDER_LEASH
                     && !occupied.contains(p)
             })
             .collect();
@@ -5400,6 +5479,8 @@ impl World {
             let pos = candidates.swap_remove(candidate);
             // 13.11 (#227): home is the dwarf's own spawn cell. Homed on the camp, a spill spawn
             // outside WANDER_RADIUS had no legal step, and from crew 100 up no idle dwarf moved.
+            // NOTE (13.11 Amendment 1, A2 trial): the embark crew stays homed by the fire, the
+            // starting party; only arrivals get a home spot round the camp (`arrive`).
             spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);
         }
     }
@@ -5453,6 +5534,21 @@ fn spawn_dwarf(
 }
 
 /// Cells reachable from `start` over `astar_neighbours`, in breadth-first order, `start` first.
+/// 13.11 Amendment 1 (A2): a dwarf's own home spot, picked by a fixed seeded hash of the seed and
+/// his id (no RNG stream, so no other draw shifts) among `from_camp`'s cells that lie `HOME_RING`
+/// cells from the camp on x or y. `None` on a world too small for the ring: he keeps the old home.
+fn home_spot(seed: u64, dwarf: Id, camp: Pos, from_camp: &[Pos]) -> Option<Pos> {
+    let ring: Vec<Pos> = from_camp
+        .iter()
+        .copied()
+        .filter(|cell| HOME_RING.contains(&(cell.x - camp.x).abs().max((cell.y - camp.y).abs())))
+        .collect();
+    if ring.is_empty() {
+        return None;
+    }
+    Some(ring[(idle_choice(seed ^ STREAM_HOME, dwarf, 0) % ring.len() as u64) as usize])
+}
+
 fn reach_from(terrain: &Terrain, blocked: &BTreeSet<Pos>, start: Pos) -> Vec<Pos> {
     let mut seen = BTreeSet::from([start]);
     let mut order = vec![start];
@@ -5562,6 +5658,10 @@ fn arrive(ecs: &mut EcsWorld) {
         };
         // Home is the entry cell; `wander` plans the walk-in before it would ever wander from it.
         let dwarf = spawn_dwarf(ecs, pos, pos, identity, profession);
+        // 13.11 Amendment 1 (A2): he walks in to his own home spot round the camp, not to the
+        // camp; the cell near the camp only where the world has no room for the ring.
+        let id = *ecs.get::<Id>(dwarf).expect("every dwarf has an id");
+        let to = home_spot(seed, id, camp, &from_camp).unwrap_or(to);
         ecs.entity_mut(dwarf).insert(Arriving { to, waited: 0 });
     }
 }
@@ -9628,6 +9728,9 @@ mod tests {
     #[test]
     fn dwarves_spawn_idle_and_wander_in_staggered_id_order() {
         let mut world = World::generate(42, Dims::DEFAULT);
+        // 13.11 Amendment 1 re-pin: homed on their spawn tiles, as before, so tick 1 is a wander
+        // step and not the plan of the walk out to each home spot.
+        home_where_they_stand(&mut world);
         let before = world.dwarves();
 
         assert!(
@@ -9697,11 +9800,13 @@ mod tests {
     #[test]
     fn dwarves_stay_standable_and_near_home() {
         let mut world = World::generate(42, Dims::DEFAULT);
-        // 13.11 re-pin: every dwarf's `home` is its own spawn tile now (#227), and a walk to the
-        // fire moves it, so the invariant is about a WANDER STEP: a dwarf that wanders with no
-        // path never steps to a tile outside the radius of its home on x and y. Every dwarf is held
-        // in one wander spell, and the run is long enough (about 130 steps each) that a missing
-        // leash on either axis is crossed: at 200 ticks the y leash went unseen (mutation row 3).
+        // 13.11 re-pin: the invariant is about a WANDER STEP: a dwarf that wanders with no path
+        // never steps to a tile outside the leash of its home on x and y. Every dwarf is held in one
+        // wander spell, and the run is long enough (about 130 steps each) that a missing leash on
+        // either axis is crossed: at 200 ticks the y leash went unseen (mutation row 3).
+        // Amendment 1: the leash is `WANDER_LEASH` (8), and each dwarf is homed where he stands,
+        // so no walk out to his home spot ends the held spell.
+        home_where_they_stand(&mut world);
         for id in 0..5 {
             let entity = dwarf_entity(&world, id);
             *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
@@ -9730,11 +9835,11 @@ mod tests {
                 if wandering && pos != start {
                     stepped += 1;
                     assert!(
-                        (pos.x - home.x).abs() <= super::WANDER_RADIUS
-                            && (pos.y - home.y).abs() <= super::WANDER_RADIUS,
-                        "dwarf wandered from {start:?} to {pos:?}, outside WANDER_RADIUS {} of \
+                        (pos.x - home.x).abs() <= super::WANDER_LEASH
+                            && (pos.y - home.y).abs() <= super::WANDER_LEASH,
+                        "dwarf wandered from {start:?} to {pos:?}, outside WANDER_LEASH {} of \
                          home {home:?}",
-                        super::WANDER_RADIUS
+                        super::WANDER_LEASH
                     );
                 }
                 assert_eq!(
@@ -9791,6 +9896,16 @@ mod tests {
     /// Dwarves 0 and 1 stand on `a` and `b`; dwarves 2..5 are parked in sealed one-cell closets
     /// far from home, so they never wander (outside WANDER_RADIUS) and never reach a job. Only
     /// `miners` are miners; everyone else is a woodcutter, so they claim nothing here.
+    /// 13.11 Amendment 1: every dwarf's home on the tile he stands on, so a test of the wander
+    /// step itself is not first a walk out to his home spot (`HOME_RING`).
+    fn home_where_they_stand(world: &mut World) {
+        for id in 0..world.dwarves().len() as u32 {
+            let entity = dwarf_entity(world, id);
+            let pos = *world.ecs.get::<Pos>(entity).unwrap();
+            world.ecs.get_mut::<super::Wander>(entity).unwrap().home = pos;
+        }
+    }
+
     fn crew_at(world: &mut World, a: Pos, b: Pos, miners: &[u32]) {
         let closets = [at(40, 40, FIX_Z), at(42, 40, FIX_Z), at(44, 40, FIX_Z)];
         carve(world, closets);
@@ -10459,6 +10574,11 @@ mod tests {
         let (cave, support, ledge) = (at(10, 10, 2), at(10, 10, 3), at(10, 10, 4));
         carve(&mut world, [at(9, 10, 2), cave, at(11, 10, 2), ledge]);
         crew_at(&mut world, ledge, cave, &[]);
+        // 13.11 Amendment 1 re-pin: the dwarf in the cave is held in a nap. He stood still only
+        // because his home was far off (no legal wander step); with no way back he now settles in
+        // the cave and wanders, and the test is about the faller, not him.
+        let held = dwarf_entity(&world, 1);
+        *world.ecs.get_mut::<super::Idle>(held).unwrap() = super::Idle::Nap { until: u64::MAX };
         assert!(world.ecs.resource::<Terrain>().is_standable(ledge));
         assert!(world.set_tile(support, Tile::Empty));
         let removed_at = world.tick();
@@ -10989,6 +11109,8 @@ mod tests {
     #[test]
     fn a_wander_step_rests_ten_ticks_plus_its_seeded_pause() {
         let mut world = World::generate(42, Dims::DEFAULT);
+        // 13.11 Amendment 1 re-pin: homed where he stands, so every walk counted is a wander step.
+        home_where_they_stand(&mut world);
         let entity = dwarf_entity(&world, 0);
         *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
             super::Idle::Wander { until: u64::MAX };

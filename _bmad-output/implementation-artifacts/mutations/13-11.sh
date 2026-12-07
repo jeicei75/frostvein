@@ -15,7 +15,7 @@ PY
 mutation "2 the x leash is gone" sim-core dwarves_stay_standable_and_near_home <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                (p.x - wander.home.x).abs() <= WANDER_RADIUS\n'
+old = '                (p.x - wander.home.x).abs() <= WANDER_LEASH\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '                true\n'))
 PY
@@ -23,7 +23,7 @@ PY
 mutation "3 the y leash is gone" sim-core dwarves_stay_standable_and_near_home <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                    && (p.y - wander.home.y).abs() <= WANDER_RADIUS\n'
+old = '                    && (p.y - wander.home.y).abs() <= WANDER_LEASH\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '                    && true\n'))
 PY
@@ -55,9 +55,9 @@ PY
 mutation "7 nobody gathers: the gather share is gone (Q2)" sim-core an_idle_crew_wanders_gathers_at_the_fire_and_naps <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                if roll >= 60 {\n'
+old = '                if roll >= 60 && gathering < FIRE_CAP {\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                if roll >= 85 {\n'))
+p.write_text(s.replace(old, '                if roll >= 85 && gathering < FIRE_CAP {\n'))
 PY
 
 mutation "8 the gather range is unbounded (Q2)" sim-core a_dwarf_beyond_the_gather_range_never_walks_to_the_fire <<'PY'
@@ -71,9 +71,9 @@ PY
 mutation "9 a gatherer never runs out of patience (AC 6)" sim-core two_hundred_gatherers_spread_round_the_fire_without_freezing <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                    } else if let Idle::ToFire { waited, .. } = &mut *idle {\n                        Some(waited)\n'
+old = '                    } else if let Idle::ToFire { waited, .. } | Idle::ToHome { waited } = &mut *idle\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                    } else if let Idle::ToFire { .. } = &mut *idle {\n                        None\n'))
+p.write_text(s.replace(old, '                    } else if let Idle::ToHome { waited } = &mut *idle\n'))
 PY
 
 mutation "10 a hold by the fire never ends (AC 6)" sim-core two_hundred_gatherers_spread_round_the_fire_without_freezing <<'PY'

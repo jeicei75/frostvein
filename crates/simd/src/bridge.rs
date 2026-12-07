@@ -272,9 +272,10 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
 }
 
 /// 13.11: a wanderer sends nothing; a walk to the fire and a stand by it are both `gather`.
+/// Amendment 1: a walk home is a wanderer's too.
 fn idle_kind(idle: sim_core::Idle) -> Option<protocol::IdleKind> {
     match idle {
-        sim_core::Idle::Wander { .. } => None,
+        sim_core::Idle::Wander { .. } | sim_core::Idle::ToHome { .. } => None,
         sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. } => {
             Some(protocol::IdleKind::Gather)
         }

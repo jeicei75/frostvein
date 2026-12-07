@@ -1153,6 +1153,14 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
                         sim_core::ARRIVAL_PATIENCE_TICKS
                     );
                 }
+                sim_core::Idle::ToHome { waited } if waited >= sim_core::ARRIVAL_PATIENCE_TICKS => {
+                    bail!(
+                        "save dwarf {} waited {} ticks on his walk home, not below the patience {}",
+                        dwarf.id,
+                        waited,
+                        sim_core::ARRIVAL_PATIENCE_TICKS
+                    );
+                }
                 sim_core::Idle::Wander { .. } => {}
                 _ if dwarf.current_job.is_some() => {
                     bail!(
