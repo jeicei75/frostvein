@@ -7,9 +7,10 @@
 mutation "1 wander keeps to one level (#186)" sim-core an_idle_dwarf_on_a_one_level_island_leaves_it_by_the_ramp <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '        let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, here)\n            .into_iter()\n'
+# Re-pointed Amendment 1: the candidates are drawn per stroll cell, from `at`.
+old = '            let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, at)\n                .into_iter()\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '        let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, here)\n            .into_iter()\n            .filter(|p| p.z == here.z)\n'))
+p.write_text(s.replace(old, '            let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, at)\n                .into_iter()\n                .filter(|p| p.z == at.z)\n'))
 PY
 
 mutation "2 the x leash is gone" sim-core dwarves_stay_standable_and_near_home <<'PY'
@@ -36,12 +37,23 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, 'spawn_dwarf(&mut self.ecs, pos, camp, identity, profession);'))
 PY
 
-mutation "5 a wander step takes no seeded pause (AC 5)" sim-core a_wander_step_rests_ten_ticks_plus_its_seeded_pause <<'PY'
+# Re-pointed Amendment 1 (was "a wander step takes no seeded pause"): the seeded pause became the
+# linger after a stroll. Every linger one length is the lockstep rhythm again.
+mutation "5 every linger is one length (AC 5, Amendment 1)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                wander.cooldown +=\n                    (idle_choice(seed.0, *id, tick) / 100 % WANDER_PAUSE_TICKS) as u32;\n'
+old = '    (LINGER_TICKS.start() + idle_choice(seed, dwarf, tick) / 100 % span) as u32\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                wander.cooldown +=\n                    0 * (idle_choice(seed.0, *id, tick) / 100 % WANDER_PAUSE_TICKS) as u32;\n'))
+p.write_text(s.replace(old, '    (LINGER_TICKS.start() + 0 * (idle_choice(seed, dwarf, tick) / 100 % span)) as u32\n'))
+PY
+
+# Amendment 1 (Wolf at the seat: walk, stop, walk on one tempo): a stroll is one cell again.
+mutation "5b a stroll is one cell (Amendment 1)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = 'const STROLL_STEPS: std::ops::RangeInclusive<usize> = 2..=6;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'const STROLL_STEPS: std::ops::RangeInclusive<usize> = 1..=1;\n'))
 PY
 
 mutation "6 nobody naps: the nap share is gone (Q2)" sim-core an_idle_crew_wanders_gathers_at_the_fire_and_naps <<'PY'

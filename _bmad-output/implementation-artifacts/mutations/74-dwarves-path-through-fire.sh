@@ -21,9 +21,10 @@ mutation "wander forgets the rule, job routing keeps it" sim-core a_dwarf_never_
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 # Re-pointed 13.11: wander's candidates are `astar_neighbours`', so the rule rides in `blocked`.
-old = '        let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, here)\n'
+# Re-pointed 13.11 Amendment 1: the candidates are drawn per stroll cell, from `at`.
+old = '            let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, at)\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '        let candidates: Vec<Pos> = astar_neighbours(&terrain, &BTreeSet::new(), here)\n'))
+p.write_text(s.replace(old, '            let candidates: Vec<Pos> = astar_neighbours(&terrain, &BTreeSet::new(), at)\n'))
 PY
 
 # The blocked set is empty, so both writers ask a question whose answer is always yes. This is the

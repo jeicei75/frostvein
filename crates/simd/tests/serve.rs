@@ -1748,6 +1748,9 @@ fn a_clearing_save_whose_stone_has_a_held_haul_job_is_logged_and_the_daemon_keep
         .jobs
         .push(haul_job(job, stone, state.dwarves[carrier].pos));
     state.dwarves[hauler].current_job = Some(job);
+    // 13.11 Amendment 1 re-pin: the idle hauler was caught mid-stroll, and a job holder's idle is a
+    // wander spell (a job ends any other), so the save fails on the haul job, not on his stroll.
+    state.dwarves[hauler].idle = sim_core::Idle::Wander { until: u64::MAX };
     let id = state.dwarves[carrier].id;
 
     assert_save_is_rejected_without_stopping_ticks(

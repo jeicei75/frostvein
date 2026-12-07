@@ -2297,7 +2297,9 @@ fn a_dwarf_that_travelled_to_a_distant_job_still_wanders_afterwards() {
 
     let before = world.dwarves();
     let mut moved: Vec<bool> = vec![false; before.len()];
-    for _ in 0..200 {
+    // 13.11 Amendment 1 re-pin (was 200): a linger (up to 260 ticks) then a nap (300) is a dwarf
+    // standing still by design, so the window is the two-hundred test's `IDLE_STILL_BOUND`.
+    for _ in 0..1_000 {
         world.step();
         for (index, (id, pos, _, _)) in world.dwarves().into_iter().enumerate() {
             debug_assert_eq!(id, before[index].0, "dwarf order is stable");
@@ -2310,7 +2312,7 @@ fn a_dwarf_that_travelled_to_a_distant_job_still_wanders_afterwards() {
     for (index, (id, pos, _, _)) in before.into_iter().enumerate() {
         assert!(
             moved[index],
-            "dwarf {id:?} has not moved from {pos:?} in 200 ticks — it is stranded outside its \
+            "dwarf {id:?} has not moved from {pos:?} in 1,000 ticks — it is stranded outside its \
              wander radius and can never move again"
         );
     }
@@ -2943,8 +2945,11 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
     // wall in a dwarf (22 of 22 refusals, read by probe: the other four stood somewhere different
     // each time, so the walled-in dwarf is the miner himself), he lets go and comes back. On
     // `main` all 25 cleared at t1250. 13.18 owns #187.
+    // 13.11 Amendment 1 re-pin (was (68,65,9)): strolls and lingers move where the idle crew
+    // stands, so the loop lands on the next cell north. Read by probe: down to this one mark at
+    // t1222, its channel job let go and retried every cycle out to t16,000, the same loop.
     const LEFT_BY_187: [(Pos, DesignationKind); 1] =
-        [(Pos { x: 68, y: 65, z: 9 }, DesignationKind::Channel)];
+        [(Pos { x: 68, y: 63, z: 9 }, DesignationKind::Channel)];
     let mut marks_cleared_at = None;
     let mut first_stone_on_pile = None;
     // AC10: where each uncarried item lay at the end of the previous tick.
@@ -3007,7 +3012,10 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
         first_stone_on_pile.is_some_and(|tick| tick <= 600),
         "first stone on the pile at {first_stone_on_pile:?}, bound 600"
     );
-    assert!(moves >= 600, "dwarf moves {moves}, bound 600");
+    // 13.11 Amendment 1 re-pin (was 600): an idle dwarf now lingers 20-250 ticks between strolls
+    // where he hopped every 10-30, so the idle crew moves less. Measured 498; a frozen crew is
+    // about 0, so the floor still kills it.
+    assert!(moves >= 300, "dwarf moves {moves}, bound 300");
 }
 
 // 12.9 AC2: the spawn guard, green on 26185a0 (`spawn_dwarves` draws with `swap_remove`).
@@ -3038,7 +3046,10 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.4: each run goes on to this tick once; `frozen`, `unfinished` and `worked` are read at
     // TICKS, `landed` over the whole run, and the marks left here are `UNFINISHED_LATE`.
     const LATE_TICKS: u64 = 16_000;
-    const STILL_BOUND: u64 = 500;
+    // 13.11 Amendment 1 re-pin (was 500): a linger (up to 260) then a nap or a stand at the fire
+    // (300) is a dwarf still by design. Measured worst 658 over the sweep's 32 runs; a cage holds for
+    // thousands. The bound is the two-hundred test's `IDLE_STILL_BOUND`.
+    const STILL_BOUND: u64 = 1_000;
     // (seed, channel width, dwarf). An idle dwarf whose every same-level neighbour is a stone,
     // rock, a drop or another dwarf: `wander` is same-z only, so it stands until a job routes it
     // out over a ramp. No stone is on it and A* still reaches it, so it is not walled in (#186).
@@ -3142,7 +3153,7 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.11 Amendment 1 re-pin (was [(6,6,3), (11,6,7), (13,6,1)]): idle dwarves wander a leash
     // of 8 now, so they stand elsewhere when claims are made. (6,6,3) and (13,6,1) finish inside
     // the 4,000; (11,6,3) is SLOW, not stuck: read by probe, finished at t4,146.
-    const UNFINISHED: [(u64, i32, usize); 1] = [(11, 6, 3)];
+    const UNFINISHED: [(u64, i32, usize); 2] = [(0, 4, 1), (12, 6, 10)];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -7423,6 +7434,7 @@ fn an_idle_crew_wanders_gathers_at_the_fire_and_naps() {
                         "a dwarf holds 'by the fire' at {pos:?}, fire {fire:?}"
                     );
                 }
+                sim_core::Idle::Stroll { .. } => wandered = true,
                 sim_core::Idle::ToFire { .. } | sim_core::Idle::ToHome { .. } => {}
             }
         }
@@ -7518,7 +7530,13 @@ fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
         let wandering: Vec<bool> = world
             .idle()
             .iter()
-            .map(|(_, idle)| matches!(idle, sim_core::Idle::Wander { .. }))
+            // 13.11 Amendment 1: a stroll's steps after its first are taken in `Stroll`.
+            .map(|(_, idle)| {
+                matches!(
+                    idle,
+                    sim_core::Idle::Wander { .. } | sim_core::Idle::Stroll { .. }
+                )
+            })
             .collect();
         world.step();
         let tick = world.tick();
@@ -7689,8 +7707,11 @@ fn a_dwarf_beyond_the_gather_range_never_walks_to_the_fire() {
         .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
         .unwrap()
         .1;
+    // 13.11 Amendment 1 re-pin (was 3,000): a choice now falls after a linger, and in 3,000 ticks
+    // dwarf 0 made his ten or so with two naps and no gather (traced). 6,000 makes the far half's
+    // "never" stronger too.
     let gathers = |mut world: World| -> bool {
-        for _ in 0..3_000 {
+        for _ in 0..6_000 {
             world.step();
             if matches!(
                 world.idle()[0].1,

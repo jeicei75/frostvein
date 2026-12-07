@@ -4,27 +4,29 @@
 mutation "wander never assigns the chosen position" sim-core dwarves_spawn_idle_and_wander_in_staggered_id_order <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = "                *pos = candidates[rng.0.random_range(0..n)];\n"
-assert old in s
-p.write_text(s.replace(old, "                let _ = candidates[rng.0.random_range(0..n)];\n"))
+# Re-pointed 13.11 Amendment 1: a stroll's first cell is assigned on the tick it is drawn.
+old = "        *pos = first;\n"
+assert s.count(old) == 1
+p.write_text(s.replace(old, "        let _ = first;\n"))
 PY
 
 mutation "wander choice is constant candidate zero" sim-core wander_directions_are_not_constant <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = "                *pos = candidates[rng.0.random_range(0..n)];\n"
-assert old in s
-p.write_text(s.replace(old, "                *pos = candidates[0];\n"))
+# Re-pointed 13.11 Amendment 1: the draw is per stroll cell.
+old = "            at = candidates[rng.0.random_range(0..candidates.len())];\n"
+assert s.count(old) == 1
+p.write_text(s.replace(old, "            at = candidates[0];\n"))
 PY
 
-# Re-pointed 13.11: the test is now `a_wander_step_rests_ten_ticks_plus_its_seeded_pause` (a step
-# rests WANDER_REST_TICKS plus a seeded pause).
-mutation "wander cooldown never resets" sim-core a_wander_step_rests_ten_ticks_plus_its_seeded_pause <<'PY'
+# Re-pointed 13.11 Amendment 1: the test is `a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while`
+# and the seam the rest after a stroll's first step (its later steps rest in the `Path` walk).
+mutation "wander cooldown never resets" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = "        wander.cooldown = WANDER_REST_TICKS;\n"
-assert old in s
-p.write_text(s.replace(old, "        wander.cooldown = 0;\n"))
+old = "        wander.cooldown = STEP_REST_TICKS;\n        if rest.is_empty() {\n"
+assert s.count(old) == 1
+p.write_text(s.replace(old, "        wander.cooldown = 0;\n        if rest.is_empty() {\n"))
 PY
 
 mutation "standability ignores the supporting tile" sim-core terrain_identifies_standable_tiles <<'PY'

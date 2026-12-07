@@ -60,9 +60,12 @@ const ARRIVAL_PROFESSIONS: [(Profession, u32); 3] = [
     (Profession::Woodcutter, 1),
 ];
 const WANDER_REST_TICKS: u32 = 10;
-/// 13.11 (#227's lockstep): a wander step's rest is `WANDER_REST_TICKS` plus a seeded `0..` this, so
-/// no two dwarves keep one rhythm. Only ever lengthens a rest: the idle pace stays calm.
-const WANDER_PAUSE_TICKS: u64 = 20;
+/// 13.11 Amendment 1 (Wolf at the seat: "they walk maybe 4s stop and continue and stop again .. so
+/// it doesn't look natural"): a wanderer strolls this many cells in one go, at the walking pace.
+const STROLL_STEPS: std::ops::RangeInclusive<usize> = 2..=6;
+/// 13.11 Amendment 1: then lingers a seeded while in this range (2-25 s at Normal), different for
+/// each dwarf and each stroll, so no two keep one rhythm.
+const LINGER_TICKS: std::ops::RangeInclusive<u64> = 20..=250;
 /// 13.11 (FR66): how long a wander spell lasts before the dwarf chooses again (30 s at 1x).
 const IDLE_SPELL_TICKS: u64 = 300;
 /// 13.11: how long a gatherer holds by the fire once its walk ends.
@@ -410,6 +413,9 @@ pub enum Idle {
     /// 13.11 Amendment 1 (A1): walking back to his own home from beyond `WANDER_LEASH` (after a
     /// stand by the fire, say); `waited` counts ticks on an occupied next tile, as `ToFire` does.
     ToHome { waited: u32 },
+    /// 13.11 Amendment 1: a stroll of `STROLL_STEPS` cells inside his leash, in the wander spell
+    /// that ends at `until`; then he lingers. It never waits: a taken next cell ends it.
+    Stroll { until: u64 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
@@ -802,8 +808,8 @@ fn trade(kind: JobKind) -> Option<Profession> {
 }
 
 /// 13.11: a dwarf's seeded idle number for `tick`, fixed named FNV-1a like `start_hunger`: it draws
-/// on no RNG stream, so no other draw shifts. The choice reads `% 100` and the rest jitter reads
-/// `/ 100 % WANDER_PAUSE_TICKS`, different digits of one hash, so the two do not move together.
+/// on no RNG stream, so no other draw shifts. The choice reads `% 100` and the linger reads
+/// `/ 100`, different digits of one hash, so the two do not move together.
 fn idle_choice(seed: u64, dwarf: Id, tick: u64) -> u64 {
     let mut hash = 0xcbf29ce484222325_u64;
     for byte in seed
@@ -3358,7 +3364,9 @@ fn execute_jobs(ecs: &mut EcsWorld) {
                 .unwrap_or(0);
             if resting > 0 {
                 if let Some(mut wander) = ecs.get_mut::<Wander>(entity) {
-                    wander.cooldown -= 1;
+                    // 13.11 Amendment 1: an idle linger is not a job's pace. A dwarf who takes
+                    // work mid-linger walks to it at the step pace.
+                    wander.cooldown = wander.cooldown.min(STEP_REST_TICKS) - 1;
                 }
                 *ecs.get_mut::<JobState>(entity)
                     .expect("every dwarf has a job state") = JobState::Walk;
@@ -4011,7 +4019,10 @@ fn wander(
             wander.cooldown -= 1;
             // 13.11 (Q4): a gatherer reads as walking between its steps, so a client can tell the
             // walk to the fire (`walk`) from the stand by it (`idle`).
-            *state = if matches!(*idle, Idle::ToFire { .. } | Idle::ToHome { .. }) {
+            *state = if matches!(
+                *idle,
+                Idle::ToFire { .. } | Idle::ToHome { .. } | Idle::Stroll { .. }
+            ) {
                 JobState::Walk
             } else {
                 JobState::Idle
@@ -4040,6 +4051,16 @@ fn wander(
                     end_gather_walk(&mut idle, tick);
                     continue;
                 }
+                // 13.11 Amendment 1: a stroll is casual. Its next cell taken, it is over and he
+                // looks for another soon, never standing in someone's way waiting.
+                if let Idle::Stroll { until } = *idle
+                    && occupied.contains(&next)
+                {
+                    *idle = Idle::Wander { until };
+                    commands.entity(entity).remove::<Path>();
+                    wander.cooldown = WANDER_REST_TICKS;
+                    continue;
+                }
                 if occupied.contains(&next) {
                     // 13.8: a blocked follower sets no cooldown, so it re-checks every tick and
                     // one wait is one tick. Out of patience, an arrival's walk ends here; 13.11: so
@@ -4063,10 +4084,28 @@ fn wander(
                                 // A walk home keeps his home and plans again next tick, round the
                                 // dwarves in the way (the `ToHome` arm below).
                                 Idle::ToHome { .. } => {}
-                                // An arrival's walk ends here, and he lives here now.
+                                // 13.11 Amendment 1: an arrival first tries a way round the dwarves
+                                // standing in his way (a lingerer, a napper); with none, his walk
+                                // ends here and he lives here now (13.8).
                                 _ => {
-                                    wander.home = here;
-                                    commands.entity(entity).remove::<Arriving>();
+                                    let round = arriving.as_deref().and_then(|arriving| {
+                                        let goals = goal_box(&terrain, &blocked, arriving.to);
+                                        astar(
+                                            &terrain,
+                                            &round_the_crowd(&blocked, &occupied, here),
+                                            here,
+                                            &goals,
+                                        )
+                                    });
+                                    match round {
+                                        Some(route) if !route.is_empty() => {
+                                            commands.entity(entity).insert(Path(route));
+                                        }
+                                        _ => {
+                                            wander.home = here;
+                                            commands.entity(entity).remove::<Arriving>();
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -4092,6 +4131,11 @@ fn wander(
                 }
                 if matches!(*idle, Idle::ToHome { .. }) {
                     *idle = fresh_spell;
+                }
+                // The stroll is walked: he lingers where it ended.
+                if let Idle::Stroll { until } = *idle {
+                    *idle = Idle::Wander { until };
+                    wander.cooldown += linger(seed.0, *id, tick);
                 }
                 commands.entity(entity).remove::<Path>();
                 // 13.8: this branch also walks exit paths (`resolve_blocked_step`, `step_aside`),
@@ -4167,10 +4211,13 @@ fn wander(
             // way past the patience): plan it again, round the dwarves standing now if it can.
             Idle::ToHome { .. } => {
                 let goals = goal_box(&terrain, &blocked, wander.home);
-                let mut around = blocked.clone();
-                around.extend(occupied.iter().copied().filter(|cell| *cell != here));
-                match astar(&terrain, &around, here, &goals)
-                    .or_else(|| astar(&terrain, &blocked, here, &goals))
+                match astar(
+                    &terrain,
+                    &round_the_crowd(&blocked, &occupied, here),
+                    here,
+                    &goals,
+                )
+                .or_else(|| astar(&terrain, &blocked, here, &goals))
                 {
                     Some(route) if !route.is_empty() => {
                         commands.entity(entity).insert(Path(route));
@@ -4182,6 +4229,11 @@ fn wander(
                         *idle = fresh_spell;
                     }
                 }
+                continue;
+            }
+            // Its stroll's `Path` was taken: the stroll is over.
+            Idle::Stroll { until } => {
+                *idle = Idle::Wander { until };
                 continue;
             }
             Idle::Wander { until } if tick >= until => {
@@ -4253,34 +4305,68 @@ fn wander(
                 _ => wander.home = here,
             }
         }
-        // 13.11 (#186): the candidates are A*'s own neighbours, so wander takes a ramp up or down
-        // like any walk. The leash to `home` is on x and y only. The order is A*'s, and the draw
-        // indexes into it, so it is a sim outcome: do not reorder it.
-        let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, here)
-            .into_iter()
-            // FR49: one dwarf per tile, so a tile another dwarf stands on is not a candidate.
-            .filter(|p| {
-                (p.x - wander.home.x).abs() <= WANDER_LEASH
-                    && (p.y - wander.home.y).abs() <= WANDER_LEASH
-                    && !occupied.contains(p)
-            })
-            .collect();
-        wander.cooldown = WANDER_REST_TICKS;
-        match candidates.len() {
-            0 => *state = JobState::Idle,
-            n => {
-                occupied.remove(&here);
-                *pos = candidates[rng.0.random_range(0..n)];
-                occupied.insert(*pos);
-                *state = JobState::Walk;
-                // 13.11 (lockstep): a seeded pause after a step, so no two dwarves keep one
-                // rhythm. Only after a step: a dwarf with nowhere to go looks again at the old
-                // pace, so one asked out of a worker's way moves as soon as it did before.
-                wander.cooldown +=
-                    (idle_choice(seed.0, *id, tick) / 100 % WANDER_PAUSE_TICKS) as u32;
+        // 13.11 Amendment 1: a stroll, a random walk of `STROLL_STEPS` cells drawn now, never
+        // stepping straight back or onto a cell it already holds. (#186) Each cell's candidates are
+        // A*'s own neighbours, so it takes a ramp up or down like any walk. The leash to `home` is
+        // on x and y only. The order is A*'s, and the draw indexes into it, so it is a sim outcome:
+        // do not reorder it.
+        let steps = rng.0.random_range(STROLL_STEPS);
+        let mut route: Vec<Pos> = Vec::new();
+        let mut at = here;
+        for _ in 0..steps {
+            let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, at)
+                .into_iter()
+                // FR49: one dwarf per tile, so a tile another dwarf stands on is not a candidate.
+                .filter(|p| {
+                    (p.x - wander.home.x).abs() <= WANDER_LEASH
+                        && (p.y - wander.home.y).abs() <= WANDER_LEASH
+                        && !occupied.contains(p)
+                        && *p != here
+                        && !route.contains(p)
+                })
+                .collect();
+            if candidates.is_empty() {
+                break;
+            }
+            at = candidates[rng.0.random_range(0..candidates.len())];
+            route.push(at);
+        }
+        // Nowhere to go: he looks again at the step pace, so one asked out of a worker's way
+        // moves as soon as there is room.
+        let Some((&first, rest)) = route.split_first() else {
+            wander.cooldown = WANDER_REST_TICKS;
+            *state = JobState::Idle;
+            continue;
+        };
+        // The first step is taken now, so a stroll starts on the tick it is drawn.
+        occupied.remove(&here);
+        *pos = first;
+        occupied.insert(first);
+        *state = JobState::Walk;
+        wander.cooldown = STEP_REST_TICKS;
+        if rest.is_empty() {
+            wander.cooldown += linger(seed.0, *id, tick);
+        } else {
+            commands.entity(entity).insert(Path(rest.to_vec()));
+            if let Idle::Wander { until } = *idle {
+                *idle = Idle::Stroll { until };
             }
         }
     }
+}
+
+/// 13.11 Amendment 1: `blocked` with every dwarf's tile but `here` closed, for a walk that plans
+/// round the dwarves standing in its way.
+fn round_the_crowd(blocked: &BTreeSet<Pos>, occupied: &BTreeSet<Pos>, here: Pos) -> BTreeSet<Pos> {
+    let mut closed = blocked.clone();
+    closed.extend(occupied.iter().copied().filter(|cell| *cell != here));
+    closed
+}
+
+/// 13.11 Amendment 1: how long a dwarf lingers after a stroll ending on `tick`, in `LINGER_TICKS`.
+fn linger(seed: u64, dwarf: Id, tick: u64) -> u32 {
+    let span = LINGER_TICKS.end() - LINGER_TICKS.start() + 1;
+    (LINGER_TICKS.start() + idle_choice(seed, dwarf, tick) / 100 % span) as u32
 }
 
 /// 13.11: a gatherer's walk is over (its path ended, was given up, or it ran out of patience): it
@@ -5516,7 +5602,7 @@ fn spawn_dwarf(
         Wander {
             home,
             // Staggers the first step without spending an RNG draw. 13.11: after it, every
-            // step's rest carries a seeded pause (`WANDER_PAUSE_TICKS`), so the 20 dwarves that
+            // stroll ends in a seeded linger (`LINGER_TICKS`), so the 20 dwarves that
             // share a spawn phase do not keep stepping together.
             cooldown: id.0 % WANDER_REST_TICKS,
         },
@@ -10549,6 +10635,12 @@ mod tests {
         );
         for id in 1..5 {
             set_profession(&mut world, id, super::Profession::Woodcutter);
+            // 13.11 Amendment 1 re-pin: the woodcutters are held in a nap. They stood still only
+            // because their homes were far off (no legal wander step); now they settle in the
+            // tunnel and stroll, and this test is about the chain shift for the miner.
+            let entity = dwarf_entity(&world, id);
+            *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
+                super::Idle::Nap { until: u64::MAX };
         }
         insert_dig(&mut world, 0, ROOM_WALL);
         world.ecs.resource_mut::<super::Tick>().0 = 100;
@@ -11104,41 +11196,69 @@ mod tests {
         }
     }
 
-    /// 13.11 re-pin (was `wander_rest_is_ten_ticks`): a wander step rests `WANDER_REST_TICKS` plus
-    /// the seeded pause for that dwarf and tick. Dwarf 0's spell is held open so he only wanders.
+    /// 13.11 Amendment 1 re-pin (was `a_wander_step_rests_ten_ticks_plus_its_seeded_pause`; Wolf at
+    /// the seat: every dwarf walked, stopped, walked on one tempo): a wanderer strolls 2-6 cells at
+    /// the walking pace, one step every `STEP_REST_TICKS` + 1 ticks, then lingers 20-250 ticks
+    /// more. The oracle is the ranges, written out here, not `linger`. Dwarf 0's spell is held open
+    /// and he is homed where he stands, so he only strolls.
     #[test]
-    fn a_wander_step_rests_ten_ticks_plus_its_seeded_pause() {
+    fn a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while() {
         let mut world = World::generate(42, Dims::DEFAULT);
-        // 13.11 Amendment 1 re-pin: homed where he stands, so every walk counted is a wander step.
         home_where_they_stand(&mut world);
         let entity = dwarf_entity(&world, 0);
         *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
             super::Idle::Wander { until: u64::MAX };
-        let mut walks = Vec::new();
-        while walks.len() < 12 {
+        let mut moves = Vec::new();
+        let mut was = world.dwarves()[0].1;
+        while moves.len() < 60 {
             world.step();
-            if world.dwarves()[0].2 == JobState::Walk {
-                walks.push(world.tick());
+            let now = world.dwarves()[0].1;
+            if now != was {
+                moves.push(world.tick());
+                was = now;
             }
         }
-        let mut rests = Vec::new();
-        for pair in walks.windows(2) {
-            let pause =
-                super::idle_choice(42, super::Id(0), pair[0]) / 100 % super::WANDER_PAUSE_TICKS;
-            let rest = pair[1] - pair[0] - 1;
-            assert_eq!(
-                rest,
-                u64::from(super::WANDER_REST_TICKS) + pause,
-                "the rest after the step on tick {}",
-                pair[0]
-            );
-            rests.push(rest);
+        let (mut strolls, mut steps, mut lingers, mut cut) = (Vec::new(), 1, BTreeSet::new(), 0);
+        for pair in moves.windows(2) {
+            let gap = pair[1] - pair[0] - 1;
+            if gap == 10 {
+                steps += 1;
+            } else if gap == 21 {
+                // A stroll cut short, its next cell taken by another dwarf: the step's rest, then
+                // he looks again at the step pace (10 + 1 + 10).
+                cut += 1;
+                strolls.push(steps);
+                steps = 1;
+            } else {
+                assert!(
+                    (30..=260).contains(&gap),
+                    "after the step on tick {} he stood {gap} ticks: neither the walking pace (10), \
+                     a cut stroll (21) nor a linger (30-260)",
+                    pair[0]
+                );
+                lingers.insert(gap);
+                strolls.push(steps);
+                steps = 1;
+            }
         }
-        // Positive: the pause is live, so the rests are not one rhythm.
         assert!(
-            rests.iter().collect::<BTreeSet<_>>().len() > 1,
-            "every rest was {rests:?}"
+            cut * 4 <= strolls.len(),
+            "{cut} of {} strolls cut short",
+            strolls.len()
         );
+        // The last stroll may be cut off by the count; the others are whole.
+        for stroll in &strolls {
+            assert!(
+                (1..=6).contains(stroll),
+                "a stroll of {stroll} steps: {strolls:?}"
+            );
+        }
+        // Positive: he strolls more than one cell at a time, and the lingers are not one rhythm.
+        assert!(
+            strolls.iter().filter(|stroll| **stroll >= 3).count() >= 3,
+            "few strolls of three or more: {strolls:?}"
+        );
+        assert!(lingers.len() > 3, "the lingers were {lingers:?}");
     }
 
     // ---- 12.12 goals: a world with hand-placed items on a pile ----
