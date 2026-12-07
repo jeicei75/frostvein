@@ -2922,6 +2922,7 @@ development_status:
   # 13.11 CREATED 2026-12-07 (claude-fable-5-2) on branch story-13-11-idle-at-the-fire (off main 91a58410; 13.10 MERGED
   # 2026-12-07 as PR #247, its close-out already on main as f69bcd6b). Task 0 Q1-Q7 open for Wolf (always on or a
   # setting, the idle set and numbers, the wander fixes, state shape, gui poses, tui look draft, the idle bench file).
+  # TASK 0 RULED 2026-12-07 (Wolf): Q1-Q7 all (a), timing tuned later. Implementer claude-opus-5-5.
   # 13.11 carries #227 too (13.6 run 2, Wolf 2026-11-01): idle dwarves never move from crew ~50 up (wander home = camp,
   # WANDER_RADIUS 3); re-take 13.6's AC 8 NFR12 baseline once idle dwarves wander.
   13-12-fires-burn-wood: backlog

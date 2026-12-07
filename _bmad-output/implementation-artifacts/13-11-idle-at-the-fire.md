@@ -35,6 +35,8 @@ so that the fortress is not lifeless when there is no work.
 
 Each question has a recommendation, and the ACs and Tasks are written for it. A different answer amends the ACs it names.
 
+**Ruled 2026-12-07 (Wolf):** Q1–Q7 all (a): "1 yes 2 ok now we will tweak timing later on 3 yes 4 ok 5 ok 6 ok 7 ok". Q2's numbers ship as written; timing is tuned later, not in this story. Implementer: **claude-opus-5-5**, direct.
+
 - **Q1. Always on, or a world setting like hunger (Found C)?**
   - (a) **Recommended:** always on, in every world. The two wander fixes (#186, #227) already move every scenario in which an idle dwarf wanders, so a setting would save no re-pin. Every committed scenario, the cage sweep and the long tests are re-read and re-pinned with the reason (standing AC 11).
   - (b) A third saved setting, on in the fresh game only. The wander fixes stay always on, so the re-pins still happen; only gathering and napping are held back.
@@ -150,7 +152,7 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 
 ## Tasks / Subtasks
 
-- [ ] **Task 0: Wolf's rulings (Q1–Q7).** Then ASK which implementer.
+- [x] **Task 0: Wolf's rulings (Q1–Q7).** Ruled 2026-12-07, all (a). Implementer claude-opus-5-5.
 - [ ] **Task 1: the wander fixes (AC 2, 4, 5).** UPDATE `crates/sim-core/src/lib.rs`.
   - [ ] Write AC 2's red test first, in the `tests` module beside the hand-built terrains (`:10118`), and see it fail.
   - [ ] The random step (`:4018-4033`) draws from `astar_neighbours(&terrain, &blocked, here)`, keeping the x and y leash and the `occupied` filter. Remove the stale NOTE at `:4018`.
@@ -308,3 +310,4 @@ The seat run lives on the vehicle card (Task 9), in the seat's form: WSL `simd 7
 | Date | Change |
 |---|---|
 | 2026-12-07 | Story created (claude-fable-5-2) on `story-13-11-idle-at-the-fire` off `main` `91a58410`. Task 0 Q1–Q7 open for Wolf. Baseline measured: 0 of 200 idle dwarves move on a 256² world (#227 reproduced). |
+| 2026-12-07 | Task 0 ruled by Wolf: Q1–Q7 all (a); timing tuned later. Implementer claude-opus-5-5. |
