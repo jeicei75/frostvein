@@ -158,6 +158,11 @@ impl Daemon {
     /// Binds port 0 and reports what it got, following `simd/tests/serve.rs`: reserving a port here
     /// and handing the number on loses races against sibling agents holding the fixed port.
     fn spawn() -> Self {
+        Self::spawn_in(None)
+    }
+
+    /// `spawn`, with the daemon's working directory (where it writes `frostvein.save`) set.
+    fn spawn_in(dir: Option<&std::path::Path>) -> Self {
         let simd = PathBuf::from(env!("CARGO_BIN_EXE_gui"))
             .parent()
             .expect("the gui binary must sit in a directory")
@@ -168,12 +173,15 @@ impl Daemon {
              simd; scripts/gate.sh runs the full `cargo test` first, which does. A missing daemon \
              is a COVERAGE HOLE and must fail loudly rather than skip."
         );
-        let mut child = Command::new(&simd)
+        let mut command = Command::new(&simd);
+        command
             .args(["0", "--dims", "128,128,32"])
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("simd must start");
+            .stderr(Stdio::null());
+        if let Some(dir) = dir {
+            command.current_dir(dir);
+        }
+        let mut child = command.spawn().expect("simd must start");
         let stdout = child.stdout.take().expect("simd stdout must be piped");
         let (sender, receiver): (_, Receiver<String>) = channel();
         std::thread::spawn(move || {
@@ -197,6 +205,66 @@ impl Daemon {
             .parse()
             .expect("simd must print a numeric port");
         Self { child, port }
+    }
+
+    /// 13.11 (Wolf, 2026-12-07: freeze the dwarves): a fresh daemon whose every dwarf stands by
+    /// the fire for good, so idle life moves nobody before the tick-120 freeze and a lens guard
+    /// reads the lens, not where the crew wandered. Done through the daemon's own save and load,
+    /// editing only each dwarf's `idle`, in a scratch directory of its own.
+    fn spawn_with_the_crew_held() -> Self {
+        static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "frostvein-pixel-guard-held-{}-{}",
+            std::process::id(),
+            RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).expect("a scratch directory for the save");
+        let daemon = Self::spawn_in(Some(&dir));
+        let stream = TcpStream::connect(("127.0.0.1", daemon.port)).expect("connect to simd");
+        stream
+            .set_read_timeout(Some(DAEMON_TIMEOUT))
+            .expect("a read timeout");
+        let mut writer = stream.try_clone().expect("a write half");
+        let mut lines = BufReader::new(stream).lines();
+        let _snapshot = lines.next().expect("the first snapshot");
+        let save = dir.join("frostvein.save");
+        writer
+            .write_all(b"{\"type\":\"save\"}\n")
+            .expect("send save");
+        let started = std::time::Instant::now();
+        let mut state: serde_json::Value = loop {
+            assert!(started.elapsed() < DAEMON_TIMEOUT, "simd wrote no save");
+            if let Ok(text) = std::fs::read_to_string(&save)
+                && let Ok(state) = serde_json::from_str(&text)
+            {
+                break state;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        for dwarf in state["dwarves"].as_array_mut().expect("saved dwarves") {
+            dwarf["idle"] = serde_json::json!({"AtFire": {"until": u64::MAX}});
+        }
+        std::fs::write(&save, state.to_string()).expect("write the held save");
+        writer
+            .write_all(b"{\"type\":\"load\"}\n")
+            .expect("send load");
+        // Positive: the loaded world sends every dwarf standing by the fire.
+        let held = lines
+            .map_while(Result::ok)
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(&line).ok())
+            .find(|message| message["type"] == "snapshot")
+            .expect("the snapshot after the load");
+        let dwarves: Vec<&serde_json::Value> = held["entities"]
+            .as_array()
+            .expect("entities")
+            .iter()
+            .filter(|entity| entity["kind"] == "dwarf")
+            .collect();
+        assert!(
+            !dwarves.is_empty() && dwarves.iter().all(|dwarf| dwarf["idle"] == "gather"),
+            "the held crew must load standing by the fire: {dwarves:?}"
+        );
+        daemon
     }
 
     /// One real client run, decoded. The exit status is deliberately NOT asserted: the all-off
@@ -600,8 +668,11 @@ fn dof_keeps_depth_separation_at_distance_40() {
         "--distance",
         "40",
     ];
-    let (on, width, _) = Daemon::spawn().capture("dof-distance-40-on", &flags);
-    let (off, _, _) = Daemon::spawn().capture(
+    // 13.11 (Wolf, 2026-12-07): the crew is held still. On `main` all five stood on the camp
+    // floor at the freeze; idle life walked some onto the terraces at the back of `CAMP`, out of
+    // focus, and the ratio fell 3.30 to 2.93 with the far-ridge fall unchanged (0.521).
+    let (on, width, _) = Daemon::spawn_with_the_crew_held().capture("dof-distance-40-on", &flags);
+    let (off, _, _) = Daemon::spawn_with_the_crew_held().capture(
         "dof-distance-40-off",
         &[
             "--static-world",
@@ -629,9 +700,14 @@ fn dof_keeps_depth_separation_at_distance_40() {
         far_off - far_on > 0.0182,
         "far-ridge fall must exceed the same-build floor"
     );
+    // 13.11 (Wolf, 2026-12-07, option 1): the bar is 2.5, set from the held-crew reading. The
+    // ratio follows where the five dwarf sprites sit inside `CAMP` (they carry much of its fine
+    // detail): 3.49 at 11.2, 3.30 on `main` at 13.11's start, 2.93 with idle life unheld, 2.775
+    // with the crew held on their spawn cells. Focus pushed to twice the distance reads 0.651
+    // (a scratch build of that sabotage, crew held).
     assert!(
-        ratio >= 3.0,
-        "distance-40 far/camp fractional ratio {ratio:.3} is below 3"
+        ratio >= 2.5,
+        "distance-40 far/camp fractional ratio {ratio:.3} is below 2.5"
     );
 }
 
