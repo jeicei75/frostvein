@@ -416,6 +416,84 @@ fn the_two_hundred_on_256_scenario_does_real_work() {
     assert_eq!(field(&end, "miserable"), "0", "{end}");
 }
 
+/// 13.11 AC 11: the end line's `moved`, `stillest`, `gather` and `nap`, through the binary, on
+/// saves written here by `sim_core` with every dwarf held in one activity for the whole run.
+/// Napping, nobody moves and each stands the run out; wandering, every one moves; by the fire,
+/// they all gather.
+#[test]
+fn the_end_line_counts_moving_still_gathering_and_napping_dwarves() {
+    let base = sim_core::World::generate(sim_core::DEFAULT_SEED, sim_core::Dims::DEFAULT);
+    let run = |name: &str, idle: sim_core::Idle| -> String {
+        let mut saved = base.to_save();
+        for dwarf in &mut saved.dwarves {
+            dwarf.idle = idle;
+        }
+        let path = variant(name, |json| {
+            json["commands"] = serde_json::json!([]);
+            json["ticks"] = 300.into();
+            json["start"] = serde_json::json!({"save": "idle.save"});
+        });
+        fs::write(
+            path.with_file_name("idle.save"),
+            serde_json::to_vec(&saved).unwrap(),
+        )
+        .unwrap();
+        let output = bench(&path, 1);
+        let _ = fs::remove_dir_all(path.parent().unwrap());
+        assert!(output.status.success(), "bench failed: {output:?}");
+        end_line(&stdout(&output))
+    };
+    let end = run("napping", sim_core::Idle::Nap { until: u64::MAX });
+    assert_eq!(field(&end, "moved"), "0", "{end}");
+    assert_eq!(field(&end, "stillest"), "300", "{end}");
+    assert_eq!(
+        (field(&end, "nap"), field(&end, "gather")),
+        ("5".into(), "0".into()),
+        "{end}"
+    );
+    let end = run("wandering", sim_core::Idle::Wander { until: u64::MAX });
+    assert_eq!(field(&end, "moved"), "5", "{end}");
+    assert!(
+        field(&end, "stillest").parse::<u64>().unwrap() < 300,
+        "{end}"
+    );
+    assert_eq!(
+        (field(&end, "nap"), field(&end, "gather")),
+        ("0".into(), "0".into()),
+        "{end}"
+    );
+    let end = run("by-the-fire", sim_core::Idle::AtFire { until: u64::MAX });
+    assert_eq!(
+        (field(&end, "nap"), field(&end, "gather")),
+        ("0".into(), "5".into()),
+        "{end}"
+    );
+    assert!(
+        end.find("miserable=") < end.find("moved="),
+        "the idle fields follow miserable=: {end}"
+    );
+}
+
+/// 13.11 AC 4 (#227, Q7): the idle file. Every one of the 200 moves (on `main` none did).
+#[test]
+#[ignore = "release: steps 256² crew 200 for 3000 ticks"]
+fn the_idle_two_hundred_scenario_moves_every_dwarf() {
+    if cfg!(debug_assertions) {
+        panic!("run with --release: cargo test --release -p simd --test bench -- --ignored idle");
+    }
+    let path = Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scenarios/idle-two-hundred.json"
+    ));
+    let output = bench(path, 1);
+    let text = stdout(&output);
+    assert!(output.status.success(), "bench failed: {output:?}");
+    let end = end_line(&text);
+    assert_eq!(field(&end, "moved"), "200", "{end}");
+    assert!(field(&end, "gather").parse::<u64>().unwrap() >= 1, "{end}");
+    assert!(field(&end, "nap").parse::<u64>().unwrap() >= 1, "{end}");
+}
+
 #[test]
 fn every_unusable_scenario_fails_loudly_naming_the_cause() {
     let cases: Vec<(&str, PathBuf, &str)> = vec![

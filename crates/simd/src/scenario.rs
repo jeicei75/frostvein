@@ -367,6 +367,15 @@ pub fn bench(path: &Path, runs: usize) -> anyhow::Result<()> {
         let mut ms = Vec::with_capacity(scenario.ticks as usize);
         let start_tiles = world.tiles().to_vec();
         let (mut dug, mut cut, mut foraged, mut eaten) = (0, 0, 0, 0);
+        // 13.11: each dwarf's tile and the tick he came to it, the dwarves that changed tile, and
+        // the longest any stood on one tile. An arrival counts from the tick he is first seen.
+        let mut standing: std::collections::BTreeMap<sim_core::Id, (sim_core::Pos, u64)> = world
+            .dwarves()
+            .into_iter()
+            .map(|(id, pos, ..)| (id, (pos, world.tick())))
+            .collect();
+        let mut moved: BTreeSet<sim_core::Id> = BTreeSet::new();
+        let mut stillest = 0;
         for _ in 0..scenario.ticks {
             for command in schedule.due(world.tick()) {
                 if let Some(refusal) = crate::apply_sim_command(&mut world, command.clone()) {
@@ -431,6 +440,15 @@ pub fn bench(path: &Path, runs: usize) -> anyhow::Result<()> {
                 Vec::new()
             };
             eaten += fed.len();
+            let tick = world.tick();
+            for (id, pos, ..) in world.dwarves() {
+                let (at, since) = standing.entry(id).or_insert((pos, tick));
+                if *at != pos {
+                    moved.insert(id);
+                    (*at, *since) = (pos, tick);
+                }
+                stillest = stillest.max(tick - *since);
+            }
             foraged += world
                 .plants()
                 .into_iter()
@@ -486,6 +504,14 @@ pub fn bench(path: &Path, runs: usize) -> anyhow::Result<()> {
             .collect();
         let zones: BTreeSet<_> = world.zones().into_iter().collect();
         let stored = world.stored_count();
+        // 13.11: the idle activities at the end tick (a walk to the fire and a stand by it gather).
+        let idle = |activity: fn(&sim_core::Idle) -> bool| {
+            world
+                .idle()
+                .iter()
+                .filter(|(_, idle)| activity(idle))
+                .count()
+        };
         let cells = world
             .tiles()
             .iter()
@@ -495,7 +521,8 @@ pub fn bench(path: &Path, runs: usize) -> anyhow::Result<()> {
         end = format!(
             "bench {name} end tick={} marks={} items={} zones={} goals={} \
              done=dig:{dug},cut:{cut} stored={stored} cells={cells} crew={} arriving={} \
-             foraged={foraged} food={} eaten={eaten} hungry={} miserable={}",
+             foraged={foraged} food={} eaten={eaten} hungry={} miserable={} moved={} \
+             stillest={stillest} gather={} nap={}",
             world.tick(),
             world.designations().len(),
             world.items().len(),
@@ -509,7 +536,15 @@ pub fn bench(path: &Path, runs: usize) -> anyhow::Result<()> {
                 .miserable()
                 .iter()
                 .filter(|(_, miserable)| *miserable)
-                .count()
+                .count(),
+            moved.len(),
+            idle(|activity| {
+                matches!(
+                    activity,
+                    sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. }
+                )
+            }),
+            idle(|activity| matches!(activity, sim_core::Idle::Nap { .. })),
         );
     }
     println!("{end}");
