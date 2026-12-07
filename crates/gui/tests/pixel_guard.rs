@@ -739,14 +739,18 @@ fn tunic_hex(colour: &str) -> [u8; 3] {
 #[ignore = "renders two real frames; scripts/gate.sh runs it in the full tier"]
 fn select_frames_a_different_dwarf_per_id_and_wears_his_own_colour() {
     const DWARF: (usize, usize, usize, usize) = (540, 170, 740, 390);
-    /// Tunic-only windows (skirt cloth for dwarf 0, back cloth for dwarf 2; no beard, skin or pack)
-    /// at distance 4, read off the captures. NOTE: tied to `DEFAULT_SEED`'s dwarf positions.
-    const TUNIC_A: (usize, usize, usize, usize) = (614, 304, 646, 332);
-    const TUNIC_B: (usize, usize, usize, usize) = (592, 266, 628, 300);
+    /// Tunic-only windows (skirt cloth; no beard, skin or pack) at distance 4, read off the
+    /// captures. NOTE: tied to `DEFAULT_SEED`'s dwarf positions and poses at the freeze.
+    /// 13.11 re-pin (was (614,304,646,332) and (592,266,628,300)): idle dwarves now stand
+    /// elsewhere when the world freezes, and both selected dwarves are framed from behind in the
+    /// same pose, so one skirt window serves both; the old dwarf-2 window fell on his pack.
+    const TUNIC_A: (usize, usize, usize, usize) = (640, 314, 656, 330);
+    const TUNIC_B: (usize, usize, usize, usize) = TUNIC_A;
     /// Chromaticity margin by which each tunic window must lie nearer its own table colour than
     /// the OTHER dwarf's window does (the relative rule; see the doc comment above).
     /// Measured 0.040 / 0.077 on the shipped tunics; with every dwarf painted red, dwarf 0 reads
-    /// 0.020. The floor sits between.
+    /// 0.020. The floor sits between. 13.11, in the new window: shipped 0.044 / 0.049, every
+    /// tunic painted red -0.003 / -0.007 (a scratch build of the sabotage).
     const TUNIC_MARGIN_FLOOR: f32 = 0.03;
     /// Mean per-channel change the centre window must show between the two selections.
     const WINDOW_CHANGE_FLOOR: f32 = 5.0;
@@ -1378,10 +1382,11 @@ fn the_startup_line_reports_the_resolved_asset_source() {
         .join("../../assets")
         .canonicalize()
         .expect("the repo's own assets/ directory must exist");
-    let daemon = Daemon::spawn();
-
-    let embedded = daemon.dwarf_report(&["--subdiv", "1", "--z", "9", "--frames", FRAMES]);
-    let from_disk = daemon.dwarf_report(&[
+    // 13.11 re-pin: one fresh daemon per run, as every capture here has. Idle dwarves now take
+    // ramps (#186), so on one shared daemon the second run starts later and a dwarf had climbed
+    // above `--z 9` (`meshes=4`): the count followed the daemon's uptime, not the asset source.
+    let embedded = Daemon::spawn().dwarf_report(&["--subdiv", "1", "--z", "9", "--frames", FRAMES]);
+    let from_disk = Daemon::spawn().dwarf_report(&[
         "--subdiv",
         "1",
         "--z",
