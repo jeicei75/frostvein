@@ -3915,6 +3915,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         }
     }
 
@@ -4921,6 +4922,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -5862,6 +5864,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -5947,6 +5950,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
                 protocol::Entity {
                     id: 5,
@@ -5960,6 +5964,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
             ],
             designations: Vec::new(),
@@ -6019,6 +6024,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -6137,6 +6143,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
                 protocol::Entity {
                     id: 2,
@@ -6150,6 +6157,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
             ],
             designations: Vec::new(),
@@ -7664,6 +7672,7 @@ mod tests {
                         carrying: None,
                         hungry: None,
                         miserable: None,
+                        idle: None,
                     })
                     .collect(),
                 designations: Vec::new(),

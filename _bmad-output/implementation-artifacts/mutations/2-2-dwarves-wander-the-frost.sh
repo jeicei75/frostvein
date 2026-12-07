@@ -17,7 +17,9 @@ assert old in s
 p.write_text(s.replace(old, "                *pos = candidates[0];\n"))
 PY
 
-mutation "wander cooldown never resets" sim-core wander_rest_is_ten_ticks <<'PY'
+# Re-pointed 13.11: the test is now `a_wander_step_rests_ten_ticks_plus_its_seeded_pause` (a step
+# rests WANDER_REST_TICKS plus a seeded pause).
+mutation "wander cooldown never resets" sim-core a_wander_step_rests_ten_ticks_plus_its_seeded_pause <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 old = "        wander.cooldown = WANDER_REST_TICKS;\n"

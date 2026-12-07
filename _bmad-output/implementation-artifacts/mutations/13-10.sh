@@ -420,9 +420,10 @@ PY
 mutation "52 a miserable dwarf with no job wanders (seat AC 13)" sim-core a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '        if hunger_on.0 && miserable(hunger.0) {\n'
+# Re-pointed 13.11: `wander` reads the rule once into `is_miserable`.
+old = '        if is_miserable {\n            *state = JobState::Idle;\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '        if false && hunger_on.0 && miserable(hunger.0) {\n'))
+p.write_text(s.replace(old, '        if false {\n            *state = JobState::Idle;\n'))
 PY
 
 mutation "53 a miserable dwarf is offered no marked bush (seat AC 14)" sim-core a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark <<'PY'

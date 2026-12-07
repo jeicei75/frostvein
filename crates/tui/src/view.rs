@@ -1328,6 +1328,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 2,
@@ -1341,6 +1342,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
         ];
         let state = normal_state((2, 1), 1);
@@ -1393,6 +1395,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         };
         snapshot.entities = vec![
             named(1, protocol::DwarfName::Ori, None),
@@ -1440,6 +1443,7 @@ mod tests {
             carrying: None,
             hungry: Some(hungry),
             miserable: Some(miserable),
+            idle: None,
         };
         snapshot.entities = vec![
             named(
@@ -1562,6 +1566,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         };
         snapshot.entities = vec![
             named(1, 1, protocol::DwarfColour::Blue),
@@ -1578,6 +1583,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
         ];
 
@@ -1635,6 +1641,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         }];
 
         let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 5, 6);
@@ -1975,6 +1982,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         }];
 
         let framebuffer = render(&mirror(&snapshot), &normal_state((127, 127), 0), 5, 5);
@@ -2012,6 +2020,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 2,
@@ -2025,6 +2034,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
         ];
 
@@ -2115,6 +2125,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 9,
@@ -2128,6 +2139,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 1,
@@ -2141,6 +2153,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 2,
@@ -2154,6 +2167,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
         ];
         let state = ViewState {
@@ -2195,6 +2209,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
             Entity {
                 id: 2,
@@ -2208,6 +2223,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             },
         ];
         let state = normal_state((1, 0), 0);
@@ -2266,6 +2282,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             })
             .collect();
         snapshot.entities.push(Entity {
@@ -2280,6 +2297,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         });
         let state = normal_state((12, 34), 19);
 
@@ -2394,6 +2412,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 })
                 .collect();
             // Worst case with the compass appended is 46 of 80 columns, so the budget this
@@ -2856,6 +2875,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         });
         assert_eq!(initial(&mirror(&snapshot), None), before);
 

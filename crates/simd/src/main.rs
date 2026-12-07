@@ -1126,6 +1126,44 @@ fn try_load_world_from(path: &str) -> anyhow::Result<sim_core::World> {
                     sim_core::ARRIVAL_PATIENCE_TICKS
                 );
             }
+            // 13.11: a walk to the fire names a campfire and has waited less than the patience, and
+            // a job holder's idle activity is a wander spell (any job ends the activity).
+            match dwarf.idle {
+                sim_core::Idle::ToFire { fire, .. }
+                    if !save.emitters.iter().any(|(_, pos, light)| {
+                        *pos == fire && *light == sim_core::LightKind::Campfire
+                    }) =>
+                {
+                    bail!(
+                        "save dwarf {} walks to a fire at {},{},{} where no campfire stands",
+                        dwarf.id,
+                        fire.x,
+                        fire.y,
+                        fire.z
+                    );
+                }
+                sim_core::Idle::ToFire { waited, .. }
+                    if waited >= sim_core::ARRIVAL_PATIENCE_TICKS =>
+                {
+                    bail!(
+                        "save dwarf {} waited {} ticks on his walk to the fire, not below the \
+                         patience {}",
+                        dwarf.id,
+                        waited,
+                        sim_core::ARRIVAL_PATIENCE_TICKS
+                    );
+                }
+                sim_core::Idle::Wander { .. } => {}
+                _ if dwarf.current_job.is_some() => {
+                    bail!(
+                        "save dwarf {} holds job {} while idle ({:?})",
+                        dwarf.id,
+                        dwarf.current_job.unwrap_or_default(),
+                        dwarf.idle
+                    );
+                }
+                _ => {}
+            }
         }
         // 13.10: a meal is personal, handed to its eater, so one nobody holds is refused.
         for job in &save.jobs {

@@ -795,6 +795,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -859,6 +860,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -923,6 +925,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         });
         initial.entities.push(Entity {
             id: 3,
@@ -936,6 +939,7 @@ mod tests {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         });
         let mut mirror = Mirror::from_snapshot(initial).unwrap();
 
@@ -956,6 +960,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
                 Entity {
                     id: 2,
@@ -969,6 +974,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
                 Entity {
                     id: 8,
@@ -982,6 +988,7 @@ mod tests {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
             ],
             designations: Vec::new(),

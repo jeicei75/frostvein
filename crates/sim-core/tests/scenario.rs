@@ -249,14 +249,21 @@ fn stored_count_skips_a_stone_carried_over_a_pile_tile() {
     );
 }
 
+// 13.11 re-pin: a dwarf's home is its own spawn cell (inside the 7x7 box round the camp at crew
+// 5), wander leashes it within 3 of that home on x and y and climbs ramps, and a gatherer ends its
+// walk within 3 of the fire, which is the camp. So "inside the camp" is twice the radius, on any
+// level. Was: within 3 of the camp, on the camp's level.
 #[test]
 fn idle_dwarves_stay_standable_and_inside_the_camp() {
+    const BOUND: i32 = 6;
     let mut world = World::generate(42, Dims::DEFAULT);
     let camp = world.camp_origin();
+    let start: Vec<Pos> = world.dwarves().iter().map(|(_, pos, ..)| *pos).collect();
+    let mut moved = BTreeSet::new();
 
     for _ in 0..200 {
         world.step();
-        for (id, pos, _, _) in world.dwarves() {
+        for ((id, pos, _, _), start) in world.dwarves().into_iter().zip(&start) {
             assert_eq!(world.tile(pos), Some(Tile::Empty));
             assert!(matches!(
                 world.tile(Pos {
@@ -265,11 +272,14 @@ fn idle_dwarves_stay_standable_and_inside_the_camp() {
                 }),
                 Some(Tile::Solid(_) | Tile::Ramp(_))
             ));
-            assert_eq!(pos.z, camp.z);
-            assert!((pos.x - camp.x).abs() <= 3, "dwarf {id:?} escaped in x");
-            assert!((pos.y - camp.y).abs() <= 3, "dwarf {id:?} escaped in y");
+            assert!((pos.x - camp.x).abs() <= BOUND, "dwarf {id:?} escaped in x");
+            assert!((pos.y - camp.y).abs() <= BOUND, "dwarf {id:?} escaped in y");
+            if pos != *start {
+                moved.insert(id);
+            }
         }
     }
+    assert_eq!(moved.len(), 5, "every idle dwarf moved: {moved:?}");
 }
 
 #[test]
@@ -1641,6 +1651,7 @@ fn two_carriers_racing_for_the_last_tile_do_not_leave_a_permanent_stack() {
             squeeze: None,
             arriving: None,
             hunger: 0,
+            idle: sim_core::Idle::Wander { until: 0 },
         },
         SavedDwarf {
             id: 1,
@@ -1662,6 +1673,7 @@ fn two_carriers_racing_for_the_last_tile_do_not_leave_a_permanent_stack() {
             squeeze: None,
             arriving: None,
             hunger: 0,
+            idle: sim_core::Idle::Wander { until: 0 },
         },
     ];
     save.items = vec![
@@ -2923,6 +2935,14 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
     let mut previous: Vec<Pos> = world.dwarves().iter().map(|(_, pos, ..)| *pos).collect();
     let mut shared_ticks = Vec::new();
     let mut moves = 0_usize;
+    // 13.11 re-pin (idle life: homes on the spawn cell, ramps in wander, the fire and naps move
+    // where the idle crew stands, so the order the channel is cut in moves). One mark is left for
+    // good, #187's loop: from t1274 the miner works it from the pit at (67,65,8), the cut would
+    // wall in a dwarf (22 of 22 refusals, read by probe: the other four stood somewhere different
+    // each time, so the walled-in dwarf is the miner himself), he lets go and comes back. On
+    // `main` all 25 cleared at t1250. 13.18 owns #187.
+    const LEFT_BY_187: [(Pos, DesignationKind); 1] =
+        [(Pos { x: 68, y: 65, z: 9 }, DesignationKind::Channel)];
     let mut marks_cleared_at = None;
     let mut first_stone_on_pile = None;
     // AC10: where each uncarried item lay at the end of the previous tick.
@@ -2942,7 +2962,7 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
             shared_ticks.push((tick, now.clone()));
         }
         moves += now.iter().zip(&previous).filter(|(a, b)| a != b).count();
-        if marks_cleared_at.is_none() && world.designations().is_empty() {
+        if marks_cleared_at.is_none() && world.designations().len() <= LEFT_BY_187.len() {
             marks_cleared_at = Some(tick);
         }
         if first_stone_on_pile.is_none()
@@ -2974,7 +2994,12 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
     // Vacuity: the crew still works.
     assert!(
         marks_cleared_at.is_some_and(|tick| tick <= 2_500),
-        "channel marks cleared at {marks_cleared_at:?}, bound 2500"
+        "channel marks down to #187's at {marks_cleared_at:?}, bound 2500"
+    );
+    assert_eq!(
+        world.designations(),
+        LEFT_BY_187,
+        "the marks left at the end"
     );
     assert!(
         first_stone_on_pile.is_some_and(|tick| tick <= 600),
@@ -3080,7 +3105,9 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // other three sides (items 12, 22, 25). No mark left: the crew finished at t1,605.
     // (15,4,4) [69,94,10] idle since t1602, home [69,95,10]: west a drop, east snow rock, north a
     // tree trunk, south a loose block (item 37). No mark left.
-    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 3] = [(13, 6, 0), (15, 4, 1), (15, 4, 4)];
+    // 13.11 re-pin (#186 fixed: wander climbs ramps): all three GONE. Was [(13,6,0), (15,4,1),
+    // (15,4,4)], each a dwarf whose same-level sides were closed; every one had a ramp step.
+    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 0] = [];
     // (seed, channel width, marks left) after `TICKS` (12.9 review run 2: the sweep pins marks, so
     // a new refusal loop goes red). Every one of these ends with the pile full. Two shapes are
     // known: a mark whose miner is refused at completion over and over (#187), and a mark walled in
@@ -3107,7 +3134,10 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // (0,4,1), (6,6,1) and (9,6,1) finish inside the 4,000. (11,6,7) and (13,6,5) are SLOW, not
     // stuck: finished at t4,688 and t4,260. (12,6,3) is slow, then stuck on its last mark, and
     // (4,6,1) is stuck already: both are `UNFINISHED_LATE`, traced there.
-    const UNFINISHED: [(u64, i32, usize); 4] = [(4, 6, 1), (11, 6, 7), (12, 6, 3), (13, 6, 5)];
+    // 13.11 re-pin (idle life moves where the idle crew stands, so the cut order moves; was
+    // [(4,6,1), (11,6,7), (12,6,3), (13,6,5)]), each read by probe to 16,000. (6,6,3) and (11,6,7)
+    // are SLOW, not stuck: finished at t4,313 and t4,500. (13,6,1) is stuck: `UNFINISHED_LATE`.
+    const UNFINISHED: [(u64, i32, usize); 3] = [(6, 6, 3), (11, 6, 7), (13, 6, 1)];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -3138,7 +3168,11 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // dwarf only: idle dwarf 4 stands ON the mark, is counted where he would fall ([68,66,9],
     // #195/#197), and the cut walls him in among the pit's stones. The pile lies inside the
     // channel rect, every cell's floor cut away, so no stone is hauled (as (13,6,1)'s was).
-    const UNFINISHED_LATE: [(u64, i32, usize); 2] = [(4, 6, 1), (12, 6, 1)];
+    // 13.11 re-pin (was [(4,6,1), (12,6,1)]: both gone, one new), read by probe over t15,000-16,000.
+    // (13,6,1) mark (97,60,22), channel: nobody claims it in the last 1,000 ticks. Stone 57 lies ON
+    // the mark, so the target is not standable and the channel has no work position (the NOTE at
+    // `work_positions`' Channel arm); 15 loose stones lie within 2 cells of it. #218's shape.
+    const UNFINISHED_LATE: [(u64, i32, usize); 1] = [(13, 6, 1)];
     let mut runs = 0;
     let mut frozen = Vec::new();
     let mut unfinished = Vec::new();
@@ -3628,6 +3662,9 @@ fn a_fallen_stone_never_lands_on_a_dwarf() {
     save.next_id += 1;
     save.items.push((id, site, ItemKind::Stone, 1));
     save.dwarves[0].pos = bottom;
+    // 13.11 (#186): wander climbs the shaft's ramp now, so the dwarf is held on the landing by a
+    // rest for the one tick the stone falls in, rather than by a wander that could not leave.
+    save.dwarves[0].cooldown = 1;
     let mut world = World::from_save(save);
     world.step();
     assert_eq!(world.dwarves()[0].1, bottom, "the dwarf left the landing");
@@ -4645,6 +4682,7 @@ fn a_miner_caged_by_one_stone_carries_it_out_and_cuts() {
         squeeze: None,
         arriving: None,
         hunger: 0,
+        idle: sim_core::Idle::Wander { until: 0 },
     }];
     save.items = vec![(1, exit, ItemKind::Stone, 1)];
     save.next_id = 2;
@@ -5618,6 +5656,47 @@ fn dwarf_pos(world: &World, dwarf: Id) -> Pos {
         .into_iter()
         .find_map(|(id, pos, ..)| (id == dwarf).then_some(pos))
         .expect("the dwarf exists")
+}
+
+/// 13.11: walking steps from `from` to every cell a dwarf can reach, by the movement rules on the
+/// record (FR49's four sides on a level; one level up or down where a ramp lies under the lower
+/// cell), with the world's emitters and uncarried items closed. An oracle written apart from the
+/// sim's own `astar_neighbours`.
+fn walk_steps(world: &World, from: Pos) -> BTreeMap<Pos, u32> {
+    let closed: BTreeSet<Pos> = world
+        .emitters()
+        .into_iter()
+        .map(|(_, pos, _)| pos)
+        .chain(uncarried_item_tiles(world))
+        .collect();
+    let open = |pos: Pos| is_standable(world, pos) && !closed.contains(&pos);
+    let mut steps = BTreeMap::from([(from, 0)]);
+    let mut queue = std::collections::VecDeque::from([from]);
+    while let Some(here) = queue.pop_front() {
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            for dz in [0, -1, 1] {
+                let next = Pos {
+                    x: here.x + dx,
+                    y: here.y + dy,
+                    z: here.z + dz,
+                };
+                let lower = if dz < 0 { next } else { here };
+                let ramp = world.tile(Pos {
+                    z: lower.z - 1,
+                    ..lower
+                });
+                if !open(next)
+                    || (dz != 0 && !matches!(ramp, Some(Tile::Ramp(_))))
+                    || steps.contains_key(&next)
+                {
+                    continue;
+                }
+                steps.insert(next, steps[&here] + 1);
+                queue.push_back(next);
+            }
+        }
+    }
+    steps
 }
 
 fn distance(a: Pos, b: Pos) -> u32 {
@@ -6805,12 +6884,18 @@ fn a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark() {
     }
     let marks = forage_marks(&world).len();
     assert_eq!(marks, plants.len(), "every bush is marked");
-    let mut world = with_hungers(world, |id| {
+    let world = with_hungers(world, |id| {
         if id == eater.0 {
             sim_core::MISERABLE_AT - 100
         } else {
             0
         }
+    });
+    // 13.11: an idle dwarf wanders off, takes ramps and goes to the fire, so "nearest" is read from
+    // where he starts and he naps there until misery takes his idle life away.
+    let mut world = edited(world, |save| {
+        let dwarf = save.dwarves.iter_mut().find(|d| d.id == eater.0).unwrap();
+        dwarf.idle = sim_core::Idle::Nap { until: u64::MAX };
     });
     for _ in 0..99 {
         world.step();
@@ -6828,7 +6913,32 @@ fn a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark() {
     );
     let meal = holds(&world, eater, is_meal).expect("a meal");
     assert_eq!(meal.kind, JobKind::EatPlant);
-    assert_eq!(meal.target, plants[0], "the nearest marked bush");
+    // 13.11 re-pin: "nearest" is by walking, read by this file's own flood, not by a straight line
+    // from his start (on `main` he had wandered off his start before he turned miserable).
+    // Measured from (60,65,9): the straight-line nearest (59,61,9) and the bush he takes,
+    // (58,68,10), are both 4 steps away; which of a tie he takes is the sim's, not pinned here.
+    let steps = walk_steps(&world, dwarf_pos(&world, eater));
+    let walk_to = |bush: Pos| {
+        [(-1, 0), (1, 0), (0, -1), (0, 1)]
+            .into_iter()
+            .filter_map(|(dx, dy)| {
+                steps
+                    .get(&Pos {
+                        x: bush.x + dx,
+                        y: bush.y + dy,
+                        z: bush.z,
+                    })
+                    .copied()
+            })
+            .min()
+    };
+    let nearest = plants.iter().filter_map(|bush| walk_to(*bush)).min();
+    assert!(nearest.is_some(), "some marked bush is in walking reach");
+    assert_eq!(
+        walk_to(meal.target),
+        nearest,
+        "the nearest marked bush by walking"
+    );
     assert!(
         !forage_marks(&world).contains(&meal.target),
         "its mark is spent"
@@ -7256,4 +7366,264 @@ fn one_ripe_bush_feeds_one_of_two_hungry_dwarves_and_the_other_waits() {
     }
     assert_eq!(fed.len(), 1, "one ate the bush");
     assert_eq!(ripe(&world, bush), Some(false), "and it regrows");
+}
+
+// ---- 13.11: idle at the fire ----
+
+/// Every dwarf's tile, by id.
+fn tiles(world: &World) -> Vec<Pos> {
+    world.dwarves().iter().map(|(_, pos, ..)| *pos).collect()
+}
+
+/// AC 1 (FR66): with no orders, a five-dwarf crew is seen wandering, at the fire and napping.
+#[test]
+fn an_idle_crew_wanders_gathers_at_the_fire_and_naps() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let fire = world
+        .emitters()
+        .into_iter()
+        .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+        .unwrap()
+        .1;
+    let (mut wandered, mut napped, mut at_fire) = (false, false, false);
+    for _ in 0..3_000 {
+        world.step();
+        for ((_, idle), pos) in world.idle().into_iter().zip(tiles(&world)) {
+            match idle {
+                sim_core::Idle::Wander { .. } => wandered = true,
+                sim_core::Idle::Nap { .. } => napped = true,
+                sim_core::Idle::AtFire { .. } => {
+                    at_fire = true;
+                    // Positive, about the place: a gatherer holds near the fire it walked to.
+                    assert!(
+                        (pos.x - fire.x).abs() <= 6 && (pos.y - fire.y).abs() <= 6,
+                        "a dwarf holds 'by the fire' at {pos:?}, fire {fire:?}"
+                    );
+                }
+                sim_core::Idle::ToFire { .. } => {}
+            }
+        }
+    }
+    assert!(wandered, "nobody wandered");
+    assert!(napped, "nobody napped");
+    assert!(at_fire, "nobody reached the fire");
+}
+
+/// AC 3 (standing AC 13): an idle activity never delays work. One sim-written save, dwarf 0 the
+/// only woodcutter, differing only in his idle activity; a cut made after the load is claimed on
+/// the same tick in all three, and holding it he is a fresh wanderer.
+#[test]
+fn a_napper_or_a_dwarf_at_the_fire_claims_work_on_the_wanderers_tick() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let ids: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &ids {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    set_profession(&mut world, ids[0], Profession::Woodcutter);
+    let trunk = nearest_trunk_beside_open_ground(&world);
+    let save = world.to_save();
+    let claimed_on = |idle: sim_core::Idle| {
+        let mut save = save.clone();
+        save.dwarves[0].idle = idle;
+        let mut world = World::from_save(save);
+        assert_eq!(cut(&mut world, trunk), None);
+        let mut tick = None;
+        for _ in 0..500 {
+            world.step();
+            if world.claims()[0].1.is_some() {
+                tick = Some(world.tick());
+                assert!(
+                    matches!(world.idle()[0].1, sim_core::Idle::Wander { .. }),
+                    "holding a job he is a wanderer, not {:?}",
+                    world.idle()[0].1
+                );
+                break;
+            }
+        }
+        tick.expect("the woodcutter claims the cut")
+    };
+    let wanderer = claimed_on(sim_core::Idle::Wander { until: u64::MAX });
+    assert_eq!(
+        claimed_on(sim_core::Idle::Nap { until: u64::MAX }),
+        wanderer,
+        "the napper"
+    );
+    assert_eq!(
+        claimed_on(sim_core::Idle::AtFire { until: u64::MAX }),
+        wanderer,
+        "the dwarf at the fire"
+    );
+}
+
+/// AC 3: the same for a meal. A hungry napper takes his meal on the tick a hungry wanderer does.
+#[test]
+fn a_hungry_napper_takes_his_meal_on_the_wanderers_tick() {
+    let world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let eater = world.dwarves()[0].0;
+    let world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    let save = world.to_save();
+    let meal_on = |idle: sim_core::Idle| {
+        let mut save = save.clone();
+        save.dwarves[0].idle = idle;
+        let mut world = World::from_save(save);
+        step_until(&mut world, 200, "the meal", |w| {
+            holds(w, eater, is_meal).is_some()
+        });
+        world.tick()
+    };
+    assert_eq!(
+        meal_on(sim_core::Idle::Nap { until: u64::MAX }),
+        meal_on(sim_core::Idle::Wander { until: u64::MAX })
+    );
+}
+
+/// AC 4 (#227) and AC 5: two hundred idle dwarves on the 256² valley. Every one moves (on `main`
+/// none did), none stands longer than `IDLE_STILL_BOUND`, and no two wander in lockstep.
+#[test]
+fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
+    const TICKS: u64 = 3_000;
+    const LOCKSTEP_TICKS: u64 = 1_000;
+    // Measured 635 (a walk, a hold and a nap back to back); the margin is about half again.
+    const IDLE_STILL_BOUND: u64 = 1_000;
+    let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
+    let crew = world.dwarves().len();
+    let mut previous = tiles(&world);
+    let mut last_move = vec![0_u64; crew];
+    let mut stillest = vec![0_u64; crew];
+    let mut wander_steps: Vec<Vec<u64>> = vec![Vec::new(); crew];
+    for _ in 0..TICKS {
+        let wandering: Vec<bool> = world
+            .idle()
+            .iter()
+            .map(|(_, idle)| matches!(idle, sim_core::Idle::Wander { .. }))
+            .collect();
+        world.step();
+        let tick = world.tick();
+        let now = tiles(&world);
+        for dwarf in 0..crew {
+            if now[dwarf] != previous[dwarf] {
+                last_move[dwarf] = tick;
+                if wandering[dwarf] && tick <= LOCKSTEP_TICKS {
+                    wander_steps[dwarf].push(tick);
+                }
+            }
+            stillest[dwarf] = stillest[dwarf].max(tick - last_move[dwarf]);
+        }
+        previous = now;
+    }
+    let unmoved: Vec<usize> = (0..crew).filter(|d| last_move[*d] == 0).collect();
+    let worst = stillest.iter().copied().max().unwrap();
+    let busy: Vec<usize> = (0..crew).filter(|d| wander_steps[*d].len() >= 10).collect();
+    assert!(
+        unmoved.is_empty(),
+        "{} dwarves never moved: {unmoved:?}",
+        unmoved.len()
+    );
+    assert!(
+        worst <= IDLE_STILL_BOUND,
+        "a dwarf stood still {worst} ticks"
+    );
+    let mut lockstep = Vec::new();
+    for (i, a) in busy.iter().enumerate() {
+        for b in &busy[i + 1..] {
+            if wander_steps[*a] == wander_steps[*b] {
+                lockstep.push((*a, *b));
+            }
+        }
+    }
+    assert!(
+        lockstep.is_empty(),
+        "pairs stepping on the same ticks: {lockstep:?}"
+    );
+    assert!(
+        busy.len() >= crew / 2,
+        "only {} dwarves took 10 wander steps",
+        busy.len()
+    );
+}
+
+/// AC 6 (FR49): all two hundred sent to the fire at once. No tile ever holds two, a gatherer
+/// that waits out its patience holds where it stands, every one is holding by
+/// `CROWD_SETTLE_BOUND` and moving again by `CROWD_FREE_BOUND`.
+#[test]
+fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
+    // Measured: all holding by 110 ticks after the load, all moving again by 506.
+    const CROWD_SETTLE_BOUND: u64 = 200;
+    const CROWD_FREE_BOUND: u64 = 800;
+    let world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
+    let fire = world
+        .emitters()
+        .into_iter()
+        .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+        .unwrap()
+        .1;
+    let mut world = edited(world, |save| {
+        for dwarf in &mut save.dwarves {
+            dwarf.idle = sim_core::Idle::ToFire { fire, waited: 0 };
+        }
+    });
+    let start = world.tick();
+    let crew = world.dwarves().len();
+    let mut held_at: Vec<Option<u64>> = vec![None; crew];
+    let mut moved_after_hold: Vec<Option<u64>> = vec![None; crew];
+    let mut previous = tiles(&world);
+    let mut gave_up = 0;
+    for _ in 0..2_000 {
+        world.step();
+        let tick = world.tick();
+        let now = tiles(&world);
+        assert_eq!(
+            now.iter().collect::<BTreeSet<_>>().len(),
+            crew,
+            "two dwarves share a tile at tick {tick}"
+        );
+        for (dwarf, (_, idle)) in world.idle().into_iter().enumerate() {
+            match idle {
+                sim_core::Idle::ToFire { waited, .. } => assert!(
+                    waited < sim_core::ARRIVAL_PATIENCE_TICKS,
+                    "dwarf {dwarf} waited {waited} and still walks"
+                ),
+                sim_core::Idle::AtFire { .. } if held_at[dwarf].is_none() => {
+                    held_at[dwarf] = Some(tick)
+                }
+                sim_core::Idle::Wander { .. } if held_at[dwarf].is_none() => {
+                    // No route to the fire: a wander spell instead of a hold.
+                    held_at[dwarf] = Some(tick);
+                    gave_up += 1;
+                }
+                _ => {}
+            }
+            if held_at[dwarf].is_some_and(|held| tick > held + 1)
+                && moved_after_hold[dwarf].is_none()
+                && now[dwarf] != previous[dwarf]
+            {
+                moved_after_hold[dwarf] = Some(tick);
+            }
+        }
+        previous = now;
+    }
+    let settled = held_at.iter().map(|t| t.map(|t| t - start)).max().flatten();
+    let freed = moved_after_hold
+        .iter()
+        .map(|t| t.map(|t| t - start))
+        .max()
+        .flatten();
+    assert!(
+        held_at.iter().all(Option::is_some),
+        "a gatherer never stopped walking"
+    );
+    assert!(
+        moved_after_hold.iter().all(Option::is_some),
+        "a gatherer never moved again"
+    );
+    assert!(
+        settled.is_some_and(|t| t <= CROWD_SETTLE_BOUND),
+        "the crowd held by {settled:?}"
+    );
+    assert!(
+        freed.is_some_and(|t| t <= CROWD_FREE_BOUND),
+        "the crowd moved again by {freed:?}"
+    );
+    // Positive: they did walk to the fire and hold there, rather than all giving up.
+    assert_eq!(gave_up, 0, "gatherers with no route to the fire");
 }

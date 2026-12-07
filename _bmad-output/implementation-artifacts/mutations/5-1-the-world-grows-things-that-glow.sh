@@ -65,13 +65,15 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, '            let height = (dims.z as f64 / 2.0 + (noise * 2.0 - 1.0) * 4.0).round();\n'))
 PY
 
-mutation "dwarf wander homes return to random spawn cells" sim-core idle_dwarves_stay_standable_and_inside_the_camp <<'PY'
+# Inverted 13.11 (#227, Wolf's Q3 ruling): homes ARE each dwarf's spawn cell now, which is what
+# this row used to sabotage in. The row now puts the camp home back, which froze every idle dwarf
+# from crew 100 up.
+mutation "dwarf wander homes return to the camp" sim-core two_hundred_idle_dwarves_all_move_and_none_in_lockstep <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-# Re-pointed 13.8: the bundle moved into `spawn_dwarf`; the embark spawn passes `camp` as its home.
-old = 'spawn_dwarf(&mut self.ecs, pos, camp, identity, profession);'
+old = 'spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);'
 assert s.count(old) == 1
-p.write_text(s.replace(old, 'spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);'))
+p.write_text(s.replace(old, 'spawn_dwarf(&mut self.ecs, pos, camp, identity, profession);'))
 PY
 
 mutation "lantern saves reach the live world" simd loading_rejects_static_lantern_emitters_before_the_wire_bridge <<'PY'

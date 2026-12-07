@@ -564,6 +564,7 @@ fn save_load_recomputes_every_path_invalidated_by_another_dig() {
             squeeze: None,
             arriving: None,
             hunger: 0,
+            idle: sim_core::Idle::Wander { until: 0 },
         },
         SavedDwarf {
             id: 1,
@@ -585,6 +586,7 @@ fn save_load_recomputes_every_path_invalidated_by_another_dig() {
             squeeze: None,
             arriving: None,
             hunger: 0,
+            idle: sim_core::Idle::Wander { until: 0 },
         },
     ];
     save.designations = vec![
@@ -699,6 +701,7 @@ fn save_load_keeps_the_exit_path_of_an_idle_dwarf_leaving_a_dead_end() {
         squeeze: None,
         arriving: None,
         hunger: 0,
+        idle: sim_core::Idle::Wander { until: 0 },
     };
     let mut save = World::generate(42, dims).to_save();
     save.tick = 100;
@@ -986,6 +989,7 @@ fn a_world_saved_at_every_tick_of_a_stand_off_loads_and_steps_identically() {
         squeeze: None,
         arriving: None,
         hunger: 0,
+        idle: sim_core::Idle::Wander { until: 0 },
     };
     let fixture = || {
         let mut save = World::generate(42, dims).to_save();

@@ -2,7 +2,8 @@ use rand_chacha::ChaCha8Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    DesignationKind, Dims, Identity, ItemKind, Job, JobState, LightKind, Pos, Profession, Tile,
+    DesignationKind, Dims, Identity, Idle, ItemKind, Job, JobState, LightKind, Pos, Profession,
+    Tile,
 };
 
 /// `sim-core`'s complete deterministic state. File I/O belongs to `simd`.
@@ -78,6 +79,9 @@ pub struct SavedDwarf {
     // NOTE: deliberately no `#[serde(default)]`, like `profession` (13.10): a pre-13.10 save fails
     // to decode and simd refuses it. Ticks since the dwarf last ate; 0 with the setting off.
     pub hunger: u32,
+    // NOTE: deliberately no `#[serde(default)]`, like `hunger` (13.11): a pre-13.11 save fails to
+    // decode and simd refuses it. What the dwarf does with no job (wander, the fire, a nap).
+    pub idle: Idle,
 }
 
 /// An arrival's walk-in (13.8): the cell it walks to, and how many ticks it has waited on an

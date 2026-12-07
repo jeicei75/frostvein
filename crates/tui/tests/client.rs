@@ -1010,6 +1010,7 @@ fn capture_growing_world_raw(with_features: bool, with_ore: bool) -> String {
             carrying: None,
             hungry: None,
             miserable: None,
+            idle: None,
         }];
         if with_features {
             entities.extend([
@@ -1025,6 +1026,7 @@ fn capture_growing_world_raw(with_features: bool, with_ore: bool) -> String {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
                 protocol::Entity {
                     id: 6,
@@ -1038,6 +1040,7 @@ fn capture_growing_world_raw(with_features: bool, with_ore: bool) -> String {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 },
             ]);
         }
@@ -1245,6 +1248,7 @@ fn capture_haul_replay(changes: bool) -> String {
                     carrying: None,
                     hungry: None,
                     miserable: None,
+                    idle: None,
                 }],
                 designations: Vec::new(),
                 zones: vec![protocol::Zone { pos: PILE }],
@@ -1370,6 +1374,7 @@ fn dwarf_at(x: i32) -> protocol::Entity {
         carrying: None,
         hungry: None,
         miserable: None,
+        idle: None,
     }
 }
 
@@ -1556,6 +1561,7 @@ fn capture_walking_dwarf(no_color: bool) -> (String, String) {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -2200,6 +2206,7 @@ fn the_status_line_counts_a_dwarf_turning_miserable_under_no_color() {
         carrying: None,
         hungry: Some(miserable),
         miserable: Some(miserable),
+        idle: None,
     };
     let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind misery stub");
     let port = listener.local_addr().unwrap().port();

@@ -274,6 +274,21 @@ pub struct Entity {
     pub hungry: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub miserable: Option<bool>,
+    /// 13.11: what a dwarf with no job is doing, when it is not wandering. `None` for a wanderer,
+    /// a job holder, a torch and the campfire. A gatherer walking to the fire reads `state: walk`,
+    /// one standing by it `state: idle`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idle: Option<IdleKind>,
+}
+
+/// 13.11 (FR66): an idle dwarf's activity on the wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IdleKind {
+    /// Walking to the campfire, or standing by it.
+    Gather,
+    /// Napping where it stands.
+    Nap,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -536,6 +551,19 @@ mod tests {
         assert_eq!(serde_json::to_string(&entity).unwrap(), wire);
     }
 
+    /// 13.11: an idle dwarf's activity is named `idle`, `gather` or `nap`, on the wire.
+    #[test]
+    fn a_dwarfs_idle_activity_is_literal_on_the_wire() {
+        for (word, kind) in [("nap", IdleKind::Nap), ("gather", IdleKind::Gather)] {
+            let wire = format!(
+                r#"{{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"idle","light":null,"idle":"{word}"}}"#
+            );
+            let entity: Entity = serde_json::from_str(&wire).unwrap();
+            assert_eq!(entity.idle, Some(kind));
+            assert_eq!(serde_json::to_string(&entity).unwrap(), wire);
+        }
+    }
+
     #[test]
     fn a_working_dwarf_round_trips_each_job_and_the_stone_he_carries() {
         let head = r#"{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"work","light":null,"identity":{"name":"durin","epithet":"ironhand","colour":"red"},"profession":"miner""#;
@@ -589,6 +617,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }]
         );
         assert_eq!(
@@ -668,6 +697,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }]
         );
         assert_eq!(

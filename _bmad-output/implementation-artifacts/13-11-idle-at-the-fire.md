@@ -5,7 +5,7 @@ baseline_commit: 91a58410
 
 # Story 13.11: Idle at the Fire
 
-Status: ready-for-dev
+Status: in-progress
 
 ## Story
 

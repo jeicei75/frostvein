@@ -2082,6 +2082,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),

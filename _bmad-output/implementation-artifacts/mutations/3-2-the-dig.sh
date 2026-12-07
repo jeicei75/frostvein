@@ -640,7 +640,9 @@ PY
 mutation "wander moves a dwarf holding a job" sim-core claim_jobs_waits_for_the_reaction_delay <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+# Re-pointed 13.11: the skip also starts a fresh wander spell.
 old = '''        if current_job.0.is_some() {
+            *idle = fresh_spell;
             continue;
         }
 '''

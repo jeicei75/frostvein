@@ -91,7 +91,8 @@ PY
 mutation "11 the patience limit is gone: an arrival waits forever behind a blocker" sim-core an_arrival_gives_up_after_waiting_the_patience_limit_behind_a_blocker <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                        if arriving.waited >= ARRIVAL_PATIENCE_TICKS {\n'
+# Re-pointed 13.11: an arrival and a gatherer share one patience count (`waited`).
+old = '                        if *waited >= ARRIVAL_PATIENCE_TICKS {\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '                        if false {\n'))
 PY

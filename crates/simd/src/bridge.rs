@@ -193,6 +193,7 @@ fn emitter_entity(
         carrying: None,
         hungry: None,
         miserable: None,
+        idle: None,
     }
 }
 
@@ -210,6 +211,7 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
     } else {
         (Vec::new(), Vec::new())
     };
+    let idle = world.idle();
     world
         .dwarves()
         .into_iter()
@@ -254,7 +256,30 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
                 .iter()
                 .find(|(dwarf, _)| *dwarf == id)
                 .map(|(_, miserable)| *miserable),
+            // 13.11: only while he holds no job (a clearing miner holds his own way's stone).
+            idle: if clearing.iter().any(|(miner, _)| *miner == id)
+                || claims
+                    .iter()
+                    .any(|(claim_id, claim)| *claim_id == id && claim.is_some())
+            {
+                None
+            } else {
+                idle.iter()
+                    .find(|(dwarf, _)| *dwarf == id)
+                    .and_then(|(_, idle)| idle_kind(*idle))
+            },
         })
+}
+
+/// 13.11: a wanderer sends nothing; a walk to the fire and a stand by it are both `gather`.
+fn idle_kind(idle: sim_core::Idle) -> Option<protocol::IdleKind> {
+    match idle {
+        sim_core::Idle::Wander { .. } => None,
+        sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. } => {
+            Some(protocol::IdleKind::Gather)
+        }
+        sim_core::Idle::Nap { .. } => Some(protocol::IdleKind::Nap),
+    }
 }
 
 fn dwarf_job(job: sim_core::Job) -> protocol::DwarfJob {
@@ -614,6 +639,60 @@ mod tests {
         );
     }
 
+    /// 13.11 AC 8: each idle activity on the wire, read from the sim. A wanderer sends `None`, a
+    /// walk to the fire and a stand by it `gather`, a napper `nap`; a job holder sends `None`
+    /// whatever his idle state says, and a torch or the campfire carries none.
+    #[test]
+    fn each_dwarf_carries_his_idle_activity_and_a_job_holder_none() {
+        let mut world = sim_core::World::generate(42, sim_core::Dims::DEFAULT).with_hunger();
+        let mut save = world.to_save();
+        save.dwarves[4].hunger = sim_core::EAT_AT;
+        world = sim_core::World::from_save(save);
+        while world.claims()[4].1.is_none() {
+            assert!(world.tick() < 100, "dwarf 4 took no meal");
+            world.step();
+        }
+        let fire = world
+            .emitters()
+            .into_iter()
+            .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+            .unwrap()
+            .1;
+        let mut save = world.to_save();
+        for dwarf in &mut save.dwarves {
+            dwarf.idle = match dwarf.id {
+                1 => sim_core::Idle::ToFire { fire, waited: 0 },
+                2 => sim_core::Idle::AtFire { until: u64::MAX },
+                3 | 4 => sim_core::Idle::Nap { until: u64::MAX },
+                _ => sim_core::Idle::Wander { until: u64::MAX },
+            };
+        }
+        let world = sim_core::World::from_save(save);
+        let snap = snapshot(&world, protocol::Speed::Normal);
+        let idle: Vec<(u32, Option<protocol::IdleKind>)> = snap
+            .entities
+            .iter()
+            .filter(|entity| entity.kind == protocol::EntityKind::Dwarf)
+            .map(|entity| (entity.id, entity.idle))
+            .collect();
+        assert_eq!(
+            idle,
+            vec![
+                (0, None),
+                (1, Some(protocol::IdleKind::Gather)),
+                (2, Some(protocol::IdleKind::Gather)),
+                (3, Some(protocol::IdleKind::Nap)),
+                (4, None),
+            ]
+        );
+        assert!(
+            snap.entities
+                .iter()
+                .filter(|entity| entity.kind != protocol::EntityKind::Dwarf)
+                .all(|entity| entity.idle.is_none())
+        );
+    }
+
     /// 13.10 review round 2: a hunger-off world reports no needs, so a client can tell it from a
     /// fed crew (the tui then shows no counts). The same save with hunger on reports them.
     #[test]
@@ -857,6 +936,7 @@ mod tests {
                 carrying: None,
                 hungry: None,
                 miserable: None,
+                idle: None,
             })
             .collect();
 

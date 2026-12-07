@@ -4444,3 +4444,97 @@ fn a_forage_drag_over_no_ripe_bush_is_refused_on_the_wire_and_marks_nothing() {
         assert!(refused, "no forage refusal for {rect:?}");
     }
 }
+
+/// 13.11: a sim-written save with a dwarf walking to the fire, and that dwarf's index.
+fn gather_save() -> (sim_core::SaveState, usize) {
+    let mut world = sim_core::World::generate(sim_core::DEFAULT_SEED, sim_core::Dims::DEFAULT);
+    loop {
+        assert!(world.tick() < 3_000, "nobody walked to the fire");
+        world.step();
+        let save = world.to_save();
+        if let Some(walker) = save
+            .dwarves
+            .iter()
+            .position(|dwarf| matches!(dwarf.idle, sim_core::Idle::ToFire { .. }))
+        {
+            return (save, walker);
+        }
+    }
+}
+
+/// 13.11 AC 7, positive control: the live Load takes a sim-written save with a dwarf walking to
+/// the fire, and the walk shows on the wire.
+#[test]
+fn the_live_load_takes_a_save_with_a_dwarf_walking_to_the_fire() {
+    let daemon = Daemon::spawn();
+    let (state, walker) = gather_save();
+    fs::write(
+        daemon.save_path(),
+        serde_json::to_vec(&state).expect("encode gather save"),
+    )
+    .expect("write gather save");
+    let stream = daemon.connect();
+    let mut writer = stream.try_clone().expect("client write half must clone");
+    let mut reader = BufReader::new(stream);
+    let _ = read_snapshot(&mut reader);
+    send_literal(&mut writer, b"{\"type\":\"load\"}\n");
+    let loaded = read_snapshot_after_load(&mut reader);
+    assert_eq!(loaded.tick, state.tick);
+    let id = state.dwarves[walker].id;
+    let entity = loaded
+        .entities
+        .iter()
+        .find(|e| e.id == id)
+        .expect("the walker");
+    assert_eq!(entity.idle, Some(protocol::IdleKind::Gather));
+}
+
+/// 13.11 AC 7: a walk to a fire where no campfire stands is refused.
+#[test]
+fn a_walk_to_no_campfire_save_is_logged_and_the_daemon_keeps_ticking() {
+    let (mut state, walker) = gather_save();
+    let fire = sim_core::Pos { x: 1, y: 2, z: 3 };
+    state.dwarves[walker].idle = sim_core::Idle::ToFire { fire, waited: 0 };
+    let id = state.dwarves[walker].id;
+    assert_save_is_rejected_without_stopping_ticks(
+        state,
+        &format!("save dwarf {id} walks to a fire at 1,2,3 where no campfire stands"),
+    );
+}
+
+/// 13.11 AC 7: a walk to the fire that has waited out its patience is refused.
+#[test]
+fn a_walk_to_the_fire_past_its_patience_save_is_logged_and_the_daemon_keeps_ticking() {
+    let (mut state, walker) = gather_save();
+    let sim_core::Idle::ToFire { fire, .. } = state.dwarves[walker].idle else {
+        unreachable!("gather_save returns a walker");
+    };
+    state.dwarves[walker].idle = sim_core::Idle::ToFire {
+        fire,
+        waited: sim_core::ARRIVAL_PATIENCE_TICKS,
+    };
+    let id = state.dwarves[walker].id;
+    assert_save_is_rejected_without_stopping_ticks(
+        state,
+        &format!(
+            "save dwarf {id} waited 100 ticks on his walk to the fire, not below the patience"
+        ),
+    );
+}
+
+/// 13.11 AC 7: a dwarf holding a job while napping is refused; the sim-written save with the job
+/// held loads (`the_live_load_takes_a_save_holding_a_meal_of_either_kind` is a job holder's).
+#[test]
+fn a_job_holder_napping_save_is_logged_and_the_daemon_keeps_ticking() {
+    let (mut state, _) = meal_save(true);
+    assert!(
+        state.dwarves[0].current_job.is_some(),
+        "dwarf 0 holds his meal"
+    );
+    let job = state.dwarves[0].current_job.unwrap();
+    state.dwarves[0].idle = sim_core::Idle::Nap { until: 0 };
+    assert_save_is_rejected_without_stopping_ticks(
+        state,
+        &format!("save dwarf 0 holds job {job} while idle (Nap {{ until: 0 }})"),
+    );
+}

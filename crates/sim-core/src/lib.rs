@@ -51,6 +51,17 @@ const ARRIVAL_PROFESSIONS: [(Profession, u32); 3] = [
     (Profession::Woodcutter, 1),
 ];
 const WANDER_REST_TICKS: u32 = 10;
+/// 13.11 (#227's lockstep): a wander step's rest is `WANDER_REST_TICKS` plus a seeded `0..` this, so
+/// no two dwarves keep one rhythm. Only ever lengthens a rest: the idle pace stays calm.
+const WANDER_PAUSE_TICKS: u64 = 20;
+/// 13.11 (FR66): how long a wander spell lasts before the dwarf chooses again (30 s at 1x).
+const IDLE_SPELL_TICKS: u64 = 300;
+/// 13.11: how long a gatherer holds by the fire once its walk ends.
+const GATHER_HOLD_TICKS: u64 = 300;
+/// 13.11: how long a nap lasts.
+const NAP_TICKS: u64 = 300;
+/// 13.11: a gatherer goes only to a campfire within this many cells on x and y.
+const GATHER_RANGE: i32 = 48;
 /// 13.8: ticks an arrival waits on an occupied next tile before its walk ends where it stands.
 /// #227's crowd jams the camp, and a follower otherwise waits forever behind dwarves that are
 /// not leaving; on 256^2 that queued 68 arrivals for good. Saved with the dwarf (`waited`), so a
@@ -374,6 +385,20 @@ pub const DWARF_LIGHT: LightKind = LightKind::Lantern;
 
 #[derive(Resource)]
 struct Camp(Pos);
+
+/// 13.11 (FR66): what a dwarf with no job does. Every dwarf holds one; a job holder's is a fresh
+/// `Wander` spell, so he wanders again when the job is gone. Saved whole (`SavedDwarf.idle`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
+pub enum Idle {
+    /// Random steps until `until`, then a new choice.
+    Wander { until: u64 },
+    /// Walking to the campfire at `fire`; `waited` counts ticks on an occupied next tile.
+    ToFire { fire: Pos, waited: u32 },
+    /// Standing by the fire until `until`.
+    AtFire { until: u64 },
+    /// Napping on its tile until `until`.
+    Nap { until: u64 },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
 pub enum JobState {
@@ -762,6 +787,23 @@ fn trade(kind: JobKind) -> Option<Profession> {
         JobKind::Haul { .. } => Some(Profession::Hauler),
         JobKind::Eat { .. } | JobKind::EatPlant => None,
     }
+}
+
+/// 13.11: a dwarf's seeded idle number for `tick`, fixed named FNV-1a like `start_hunger`: it draws
+/// on no RNG stream, so no other draw shifts. The choice reads `% 100` and the rest jitter reads
+/// `/ 100 % WANDER_PAUSE_TICKS`, different digits of one hash, so the two do not move together.
+fn idle_choice(seed: u64, dwarf: Id, tick: u64) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in seed
+        .to_le_bytes()
+        .into_iter()
+        .chain(dwarf.0.to_le_bytes())
+        .chain(tick.to_le_bytes())
+    {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
 }
 
 /// 13.10: the hunger a dwarf starts with, staggered so a crew does not turn hungry on one tick.
@@ -3862,13 +3904,15 @@ fn advance_tick(mut tick: ResMut<Tick>) {
 
 // One query over the whole dwarf row; splitting it only to satisfy the lint would split a row
 // that is read together.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn wander(
     mut commands: Commands,
     mut rng: ResMut<WanderRng>,
     terrain: Res<Terrain>,
     hunger_on: Res<HungerOn>,
-    emitters: Query<&Pos, With<Emitter>>,
+    seed: Res<Seed>,
+    tick: Res<Tick>,
+    emitters: Query<(&Pos, &Emitter)>,
     items: Query<(&Id, &Pos), With<Item>>,
     // `Without<Emitter>` and `Without<Item>` are what make this disjoint from the two queries
     // above: this one takes `&mut Pos` and those take `&Pos`, and bevy_ecs rejects the pair
@@ -3886,10 +3930,12 @@ fn wander(
             &Carrying,
             Option<&mut Arriving>,
             &Hunger,
+            &mut Idle,
         ),
         (Without<Emitter>, Without<Item>),
     >,
 ) {
+    let tick = tick.0;
     // AD-7: query iteration is archetype order, not Id order, and all dwarves draw from
     // one stream. Draw order is a sim outcome, so sort before touching the RNG.
     let mut dwarves: Vec<_> = dwarves.iter_mut().collect();
@@ -3899,34 +3945,67 @@ fn wander(
     // before this tick's move, so it is left out; items do not move in this system.
     let carried: BTreeSet<u32> = dwarves
         .iter()
-        .filter_map(|(.., carrying, _, _)| carrying.0)
+        .filter_map(|(.., carrying, _, _, _)| carrying.0)
         .collect();
     let blocked = blocked_cells(
-        emitters.iter().chain(
+        emitters.iter().map(|(pos, _)| pos).chain(
             items
                 .iter()
                 .filter(|(id, _)| !carried.contains(&id.0))
                 .map(|(_, pos)| pos),
         ),
     );
+    // NOTE: every campfire is lit until 13.12 gives fires fuel, so every one is a place to gather.
+    let fires: Vec<Pos> = emitters
+        .iter()
+        .filter(|(_, emitter)| emitter.0 == LightKind::Campfire)
+        .map(|(pos, _)| *pos)
+        .collect();
 
-    for (entity, _, mut pos, mut wander, mut state, current_job, path, _, mut arriving, hunger) in
-        dwarves
+    for (
+        entity,
+        id,
+        mut pos,
+        mut wander,
+        mut state,
+        current_job,
+        path,
+        _,
+        mut arriving,
+        hunger,
+        mut idle,
+    ) in dwarves
     {
+        let fresh_spell = Idle::Wander {
+            until: tick + IDLE_SPELL_TICKS,
+        };
+        // 13.11: any job ends the idle activity, and a full wander spell starts when it is gone.
         if current_job.0.is_some() {
+            *idle = fresh_spell;
             continue;
+        }
+        // 13.11 (Q2): an arrival walking in and a miserable dwarf have no idle life.
+        let is_miserable = hunger_on.0 && miserable(hunger.0);
+        if arriving.is_some() || is_miserable {
+            *idle = fresh_spell;
         }
         // NOTE: `settle` handles terrain mutated under a dwarf before wandering runs.
         if wander.cooldown > 0 {
             wander.cooldown -= 1;
-            *state = JobState::Idle;
+            // 13.11 (Q4): a gatherer reads as walking between its steps, so a client can tell the
+            // walk to the fire (`walk`) from the stand by it (`idle`).
+            *state = if matches!(*idle, Idle::ToFire { .. }) {
+                JobState::Walk
+            } else {
+                JobState::Idle
+            };
             continue;
         }
 
         let here = *pos;
-        // An idle dwarf with a `Path` is leaving someone's way (`resolve_blocked_step`): it
-        // follows the path at the step pace, waits while the next tile is occupied, draws no
-        // random number, and on arrival calls the tile it reached home.
+        // An idle dwarf with a `Path` is leaving someone's way (`resolve_blocked_step`), walking
+        // in, or walking to the fire: it follows the path at the step pace, waits while the next
+        // tile is occupied, draws no random number, and on arrival calls the tile it reached home.
         if let Some(mut path) = path {
             *state = JobState::Idle;
             if let Some(&next) = path.0.first() {
@@ -3934,23 +4013,36 @@ fn wander(
                 if blocked.contains(&next) {
                     wander.home = here;
                     commands.entity(entity).remove::<Path>();
+                    end_gather_walk(&mut idle, tick);
                     continue;
                 }
                 if occupied.contains(&next) {
                     // 13.8: a blocked follower sets no cooldown, so it re-checks every tick and
-                    // one wait is one tick. Out of patience, the arrival's walk ends here.
-                    if let Some(arriving) = arriving.as_deref_mut() {
-                        arriving.waited += 1;
-                        if arriving.waited >= ARRIVAL_PATIENCE_TICKS {
+                    // one wait is one tick. Out of patience, an arrival's walk ends here; 13.11: so
+                    // does a gatherer's, which is how a crowd spreads round the fire.
+                    let waited = if let Some(arriving) = arriving.as_deref_mut() {
+                        Some(&mut arriving.waited)
+                    } else if let Idle::ToFire { waited, .. } = &mut *idle {
+                        Some(waited)
+                    } else {
+                        None
+                    };
+                    if let Some(waited) = waited {
+                        *waited += 1;
+                        if *waited >= ARRIVAL_PATIENCE_TICKS {
                             wander.home = here;
                             commands.entity(entity).remove::<Path>();
                             commands.entity(entity).remove::<Arriving>();
+                            end_gather_walk(&mut idle, tick);
                         }
                     }
                     continue;
                 }
                 if let Some(arriving) = arriving.as_deref_mut() {
                     arriving.waited = 0;
+                }
+                if let Idle::ToFire { waited, .. } = &mut *idle {
+                    *waited = 0;
                 }
                 path.0.remove(0);
                 occupied.remove(&here);
@@ -3971,6 +4063,8 @@ fn wander(
                 {
                     commands.entity(entity).remove::<Arriving>();
                 }
+                // NOTE: a gatherer pushed onto an exit path also holds where that path ends.
+                end_gather_walk(&mut idle, tick);
             }
             continue;
         }
@@ -3983,19 +4077,7 @@ fn wander(
                 commands.entity(entity).remove::<Arriving>();
                 continue;
             }
-            let mut goals = BTreeSet::new();
-            for y in arriving.to.y - WANDER_RADIUS..=arriving.to.y + WANDER_RADIUS {
-                for x in arriving.to.x - WANDER_RADIUS..=arriving.to.x + WANDER_RADIUS {
-                    let cell = Pos {
-                        x,
-                        y,
-                        z: arriving.to.z,
-                    };
-                    if is_walkable(&terrain, &blocked, cell) {
-                        goals.insert(cell);
-                    }
-                }
-            }
+            let goals = goal_box(&terrain, &blocked, arriving.to);
             let mut walk_budget = terrain.tiles.len();
             match astar_with_budget(&terrain, &blocked, here, &goals, &mut walk_budget).0 {
                 Some(route) => {
@@ -4011,23 +4093,96 @@ fn wander(
         }
         // 13.10 seat amendment (Wolf, 2026-12-06): a miserable dwarf with no job stands where he
         // is and draws no wander number. He still left someone's way and walked in, above.
-        if hunger_on.0 && miserable(hunger.0) {
+        if is_miserable {
             *state = JobState::Idle;
             continue;
         }
-        // NOTE: fixed order, same z only. Ramp climbing arrives with A* in Story 3.2.
-        let candidates: Vec<Pos> = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+        // 13.11 (FR66, Q2): the idle activities. A rest (by the fire, or a nap) is always followed
+        // by a wander spell, so two rests never chain on one tile.
+        match *idle {
+            Idle::Nap { until } | Idle::AtFire { until } => {
+                *state = JobState::Idle;
+                if tick >= until {
+                    *idle = fresh_spell;
+                }
+                continue;
+            }
+            // Its walk's `Path` was taken (`clear_paths`): plan it again.
+            Idle::ToFire { fire, .. } => {
+                match astar(
+                    &terrain,
+                    &blocked,
+                    here,
+                    &goal_box(&terrain, &blocked, fire),
+                ) {
+                    Some(route) if !route.is_empty() => {
+                        commands.entity(entity).insert(Path(route));
+                    }
+                    Some(_) => {
+                        wander.home = here;
+                        end_gather_walk(&mut idle, tick);
+                    }
+                    None => *idle = fresh_spell,
+                }
+                continue;
+            }
+            Idle::Wander { until } if tick >= until => {
+                let roll = idle_choice(seed.0, *id, tick) % 100;
+                if roll >= 85 {
+                    *idle = Idle::Nap {
+                        until: tick + NAP_TICKS,
+                    };
+                    *state = JobState::Idle;
+                    continue;
+                }
+                if roll >= 60 {
+                    let nearest = fires
+                        .iter()
+                        .filter(|fire| {
+                            (fire.x - here.x).abs() <= GATHER_RANGE
+                                && (fire.y - here.y).abs() <= GATHER_RANGE
+                        })
+                        .min_by_key(|fire| {
+                            ((fire.x - here.x).abs() + (fire.y - here.y).abs(), **fire)
+                        });
+                    if let Some(&fire) = nearest {
+                        match astar(
+                            &terrain,
+                            &blocked,
+                            here,
+                            &goal_box(&terrain, &blocked, fire),
+                        ) {
+                            Some(route) if route.is_empty() => {
+                                wander.home = here;
+                                *idle = Idle::AtFire {
+                                    until: tick + GATHER_HOLD_TICKS,
+                                };
+                                *state = JobState::Idle;
+                                continue;
+                            }
+                            Some(route) => {
+                                commands.entity(entity).insert(Path(route));
+                                *idle = Idle::ToFire { fire, waited: 0 };
+                                continue;
+                            }
+                            // No route inside the node budget: wander instead.
+                            None => {}
+                        }
+                    }
+                }
+                *idle = fresh_spell;
+            }
+            Idle::Wander { .. } => {}
+        }
+        // 13.11 (#186): the candidates are A*'s own neighbours, so wander takes a ramp up or down
+        // like any walk. The leash to `home` is on x and y only. The order is A*'s, and the draw
+        // indexes into it, so it is a sim outcome: do not reorder it.
+        let candidates: Vec<Pos> = astar_neighbours(&terrain, &blocked, here)
             .into_iter()
-            .map(|(dx, dy)| Pos {
-                x: here.x + dx,
-                y: here.y + dy,
-                z: here.z,
-            })
             // FR49: one dwarf per tile, so a tile another dwarf stands on is not a candidate.
             .filter(|p| {
                 (p.x - wander.home.x).abs() <= WANDER_RADIUS
                     && (p.y - wander.home.y).abs() <= WANDER_RADIUS
-                    && is_walkable(&terrain, &blocked, *p)
                     && !occupied.contains(p)
             })
             .collect();
@@ -4039,9 +4194,39 @@ fn wander(
                 *pos = candidates[rng.0.random_range(0..n)];
                 occupied.insert(*pos);
                 *state = JobState::Walk;
+                // 13.11 (lockstep): a seeded pause after a step, so no two dwarves keep one
+                // rhythm. Only after a step: a dwarf with nowhere to go looks again at the old
+                // pace, so one asked out of a worker's way moves as soon as it did before.
+                wander.cooldown +=
+                    (idle_choice(seed.0, *id, tick) / 100 % WANDER_PAUSE_TICKS) as u32;
             }
         }
     }
+}
+
+/// 13.11: a gatherer's walk is over (its path ended, was given up, or it ran out of patience): it
+/// holds by the fire where it stands. Any other activity is left as it is.
+fn end_gather_walk(idle: &mut Idle, tick: u64) {
+    if matches!(idle, Idle::ToFire { .. }) {
+        *idle = Idle::AtFire {
+            until: tick + GATHER_HOLD_TICKS,
+        };
+    }
+}
+
+/// The walkable cells within `WANDER_RADIUS` of `to` on its level: where an arrival's walk-in
+/// (13.8) and a gatherer's walk to the fire (13.11) may end.
+fn goal_box(terrain: &Terrain, blocked: &BTreeSet<Pos>, to: Pos) -> BTreeSet<Pos> {
+    let mut goals = BTreeSet::new();
+    for y in to.y - WANDER_RADIUS..=to.y + WANDER_RADIUS {
+        for x in to.x - WANDER_RADIUS..=to.x + WANDER_RADIUS {
+            let cell = Pos { x, y, z: to.z };
+            if is_walkable(terrain, blocked, cell) {
+                goals.insert(cell);
+            }
+        }
+    }
+    goals
 }
 
 /// Is `at` within `WANDER_RADIUS` of an arrival's `to` on its level: the walk-in is over there.
@@ -4300,6 +4485,7 @@ impl World {
                 let current_job = entity.get::<CurrentJob>()?;
                 let carrying = entity.get::<Carrying>()?;
                 let hunger = entity.get::<Hunger>()?;
+                let idle = entity.get::<Idle>()?;
                 Some(SavedDwarf {
                     id: entity.get::<Id>()?.0,
                     pos: *entity.get::<Pos>()?,
@@ -4333,6 +4519,7 @@ impl World {
                         waited: arriving.waited,
                     }),
                     hunger: hunger.0,
+                    idle: *idle,
                 })
             })
             .collect();
@@ -4449,6 +4636,7 @@ impl World {
                     CurrentJob(current_job),
                     Carrying(dwarf.carrying),
                     Hunger(dwarf.hunger),
+                    dwarf.idle,
                     dwarf.identity,
                     dwarf.profession,
                 ))
@@ -5066,6 +5254,19 @@ impl World {
             .collect()
     }
 
+    /// 13.11: every dwarf's idle activity, sorted by `Id` like `hungry()`. A job holder's is a
+    /// fresh `Wander` spell.
+    pub fn idle(&self) -> Vec<(Id, Idle)> {
+        let mut idle: Vec<(Id, Idle)> = self
+            .ecs
+            .iter_entities()
+            .filter(|entity| entity.contains::<Dwarf>())
+            .filter_map(|entity| Some((*entity.get::<Id>()?, *entity.get::<Idle>()?)))
+            .collect();
+        idle.sort_by_key(|(id, _)| *id);
+        idle
+    }
+
     /// The world's hunger setting (13.10).
     pub fn hunger_on(&self) -> bool {
         self.ecs.resource::<HungerOn>().0
@@ -5197,7 +5398,9 @@ impl World {
         for (identity, profession) in identities.into_iter().zip(professions) {
             let candidate = rng.random_range(0..candidates.len());
             let pos = candidates.swap_remove(candidate);
-            spawn_dwarf(&mut self.ecs, pos, camp, identity, profession);
+            // 13.11 (#227): home is the dwarf's own spawn cell. Homed on the camp, a spill spawn
+            // outside WANDER_RADIUS had no legal step, and from crew 100 up no idle dwarf moved.
+            spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);
         }
     }
 
@@ -5231,15 +5434,18 @@ fn spawn_dwarf(
         JobState::Idle,
         Wander {
             home,
-            // NOTE: staggers the spawn phases so the dwarves do not step in lockstep,
-            // without spending a second RNG draw. It wraps at WANDER_REST_TICKS, so 200
-            // dwarves give about 20 per phase. Any assignment into a 10-tick period gives
-            // that; whether 20 at a time reads as lockstep is the seat's call (13.6 Task 8).
+            // Staggers the first step without spending an RNG draw. 13.11: after it, every
+            // step's rest carries a seeded pause (`WANDER_PAUSE_TICKS`), so the 20 dwarves that
+            // share a spawn phase do not keep stepping together.
             cooldown: id.0 % WANDER_REST_TICKS,
         },
         CurrentJob(None),
         Carrying(None),
         Hunger(hunger),
+        // 13.11: the first spell ends on a seeded tick, so a crew does not choose on one tick.
+        Idle::Wander {
+            until: idle_choice(ecs.resource::<Seed>().0, id, 0) % IDLE_SPELL_TICKS,
+        },
         identity,
         profession,
     ))
@@ -9491,29 +9697,39 @@ mod tests {
     #[test]
     fn dwarves_stay_standable_and_near_home() {
         let mut world = World::generate(42, Dims::DEFAULT);
-        // Every dwarf's `home` is the CAMP ORIGIN, not its own spawn tile -- `spawn_dwarves`
-        // scatters them over the standable tiles around the camp and gives them all the same
-        // home. A dwarf spawned outside the radius is simply stuck: the move filter offers it no
-        // candidates, so it idles where it is. The invariant is therefore about MOVEMENT -- a
-        // dwarf never steps to a tile outside the radius -- not about where it starts.
-        let camp = world.camp_origin();
-        let spawned: Vec<Pos> = world
-            .dwarves()
-            .into_iter()
-            .map(|(_, pos, _, _)| pos)
-            .collect();
-
+        // 13.11 re-pin: every dwarf's `home` is its own spawn tile now (#227), and a walk to the
+        // fire moves it, so the invariant is about a WANDER STEP: a dwarf that wanders with no
+        // path never steps to a tile outside the radius of its home on x and y.
+        let mut stepped = 0;
         for _ in 0..200 {
+            let before: Vec<(Pos, Pos, bool)> = (0..5)
+                .map(|id| {
+                    let entity = dwarf_entity(&world, id);
+                    (
+                        *world.ecs.get::<Pos>(entity).unwrap(),
+                        world.ecs.get::<super::Wander>(entity).unwrap().home,
+                        world.ecs.get::<super::Path>(entity).is_none()
+                            && matches!(
+                                world.ecs.get::<super::Idle>(entity).unwrap(),
+                                super::Idle::Wander { .. }
+                            ),
+                    )
+                })
+                .collect();
             world.step();
-            for ((_, pos, _, _), start) in world.dwarves().into_iter().zip(&spawned) {
-                assert!(
-                    pos == *start
-                        || ((pos.x - camp.x).abs() <= super::WANDER_RADIUS
-                            && (pos.y - camp.y).abs() <= super::WANDER_RADIUS),
-                    "dwarf moved from {start:?} to {pos:?}, outside WANDER_RADIUS {} of camp \
-                     {camp:?}",
-                    super::WANDER_RADIUS
-                );
+            for ((_, pos, _, _), (start, home, wandering)) in
+                world.dwarves().into_iter().zip(before)
+            {
+                if wandering && pos != start {
+                    stepped += 1;
+                    assert!(
+                        (pos.x - home.x).abs() <= super::WANDER_RADIUS
+                            && (pos.y - home.y).abs() <= super::WANDER_RADIUS,
+                        "dwarf wandered from {start:?} to {pos:?}, outside WANDER_RADIUS {} of \
+                         home {home:?}",
+                        super::WANDER_RADIUS
+                    );
+                }
                 assert_eq!(
                     world.tile(pos),
                     Some(Tile::Empty),
@@ -9523,13 +9739,18 @@ mod tests {
                     z: pos.z - 1,
                     ..pos
                 };
+                // 13.11: wander takes ramps now, so a ramp under him is ground too (`is_standable`).
                 assert!(
-                    matches!(world.tile(below), Some(Tile::Solid(_))),
+                    matches!(world.tile(below), Some(Tile::Solid(_) | Tile::Ramp(_))),
                     "a dwarf at {pos:?} must have solid ground beneath it, found {:?}",
                     world.tile(below)
                 );
             }
         }
+        assert!(
+            stepped > 0,
+            "no dwarf took a wander step, so nothing was checked"
+        );
     }
 
     // ---- 12.9 fixtures: a solid world with a room, a one-wide tunnel and a cave carved into it ----
@@ -10113,6 +10334,37 @@ mod tests {
             world.ecs.get::<super::Path>(entity).is_none(),
             "the swapped idle blocker kept his exit path"
         );
+    }
+
+    // 13.11 (#186, AC 2): an idle dwarf on a one-level island. Every same-level side of his cell is
+    // rock; his only way off is a ramp step down to a small room one level below. Same-level-only
+    // wander stood him there for good.
+    #[test]
+    fn an_idle_dwarf_on_a_one_level_island_leaves_it_by_the_ramp() {
+        let mut world = solid_world();
+        let island = at(20, FIX_Y, FIX_Z);
+        let step_down = at(21, FIX_Y, FIX_Z - 1);
+        carve(&mut world, [island, step_down]);
+        assert!(world.set_tile(at(21, FIX_Y, FIX_Z - 2), Tile::Ramp(Material::Stone)));
+        carve(&mut world, (22..=23).map(|x| at(x, FIX_Y, FIX_Z - 1)));
+        let parked = at(46, 40, FIX_Z);
+        carve(&mut world, [parked]);
+        crew_at(&mut world, parked, island, &[]);
+        let entity = dwarf_entity(&world, 1);
+        world.ecs.get_mut::<super::Wander>(entity).unwrap().home = island;
+
+        let trace = watch(
+            &mut world,
+            200,
+            |_| {},
+            |world| world.dwarves()[1].1 != island,
+        );
+        let left_to = world.dwarves()[1].1;
+        assert_eq!(
+            left_to, step_down,
+            "he left the island, but not by the ramp"
+        );
+        assert!(trace.len() > 1, "he started off the island");
     }
 
     // 13.8b (#189's loop, seen again on the campfire scenario): an idle dwarf moved out of a
@@ -10725,18 +10977,39 @@ mod tests {
         }
     }
 
+    /// 13.11 re-pin (was `wander_rest_is_ten_ticks`): a wander step rests `WANDER_REST_TICKS` plus
+    /// the seeded pause for that dwarf and tick. Dwarf 0's spell is held open so he only wanders.
     #[test]
-    fn wander_rest_is_ten_ticks() {
+    fn a_wander_step_rests_ten_ticks_plus_its_seeded_pause() {
         let mut world = World::generate(42, Dims::DEFAULT);
-
-        world.step();
-        assert_eq!(world.dwarves()[0].2, JobState::Walk);
-        for _ in 0..10 {
+        let entity = dwarf_entity(&world, 0);
+        *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
+            super::Idle::Wander { until: u64::MAX };
+        let mut walks = Vec::new();
+        while walks.len() < 12 {
             world.step();
-            assert_eq!(world.dwarves()[0].2, JobState::Idle);
+            if world.dwarves()[0].2 == JobState::Walk {
+                walks.push(world.tick());
+            }
         }
-        world.step();
-        assert_eq!(world.dwarves()[0].2, JobState::Walk);
+        let mut rests = Vec::new();
+        for pair in walks.windows(2) {
+            let pause =
+                super::idle_choice(42, super::Id(0), pair[0]) / 100 % super::WANDER_PAUSE_TICKS;
+            let rest = pair[1] - pair[0] - 1;
+            assert_eq!(
+                rest,
+                u64::from(super::WANDER_REST_TICKS) + pause,
+                "the rest after the step on tick {}",
+                pair[0]
+            );
+            rests.push(rest);
+        }
+        // Positive: the pause is live, so the rests are not one rhythm.
+        assert!(
+            rests.iter().collect::<BTreeSet<_>>().len() > 1,
+            "every rest was {rests:?}"
+        );
     }
 
     // ---- 12.12 goals: a world with hand-placed items on a pile ----
