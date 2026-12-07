@@ -22,11 +22,12 @@ use protocol::{DesignationKind, Dims, EntityKind, ItemKind, Material, PlantState
 use crate::{
     appearance::{
         BERRY_ITEM_DROP, BERRY_ITEM_SCALE, BERRY_ITEM_SHIFT, CARRY_OFFSET, CUT_OFFSET,
-        ITEM_STACK_STEP, RIM_LEVELS, SLUMP_PITCH, SLUMP_SINK, STONE_ITEM_DROP, STONE_ITEM_SCALE,
-        WOOD_ITEM_DROP, WOOD_ITEM_SCALE, berry_item_color, bush_berry_color, bush_color,
-        debris_color, designation_color, entity_appearance, flicker_scale, foliage_snow_color,
-        forage_mark_color, hover_highlight_color, light_properties, material_color,
-        rim_dissolved_color, rim_dissolved_color_at, snow_cap_color, wood_item_color, zone_color,
+        ITEM_STACK_STEP, NAP_PITCH, RIM_LEVELS, SLUMP_PITCH, SLUMP_SINK, STONE_ITEM_DROP,
+        STONE_ITEM_SCALE, WOOD_ITEM_DROP, WOOD_ITEM_SCALE, berry_item_color, bush_berry_color,
+        bush_color, debris_color, designation_color, entity_appearance, flicker_scale,
+        foliage_snow_color, forage_mark_color, hover_highlight_color, light_properties,
+        material_color, rim_dissolved_color, rim_dissolved_color_at, snow_cap_color,
+        wood_item_color, zone_color,
     },
     blend::{TickClock, blended_translation},
     designate::{DesignateMode, DragAnchor, DragMode, designation_target},
@@ -2918,6 +2919,46 @@ pub fn slump_miserable_dwarf(
     }
 }
 
+/// 13.11 (Q5): a napping dwarf is drawn pitched back `NAP_PITCH` about his feet, on top of the
+/// rotation `slump_miserable_dwarf` wrote this frame (so it runs right after it, and a node the
+/// slump has not captured yet waits a frame). The activity is the mirror's (`Entity.idle`). A dwarf
+/// by the fire is turned toward it by `DwarfHeadings`, as a digging one is toward his rock.
+///
+/// NOTE: the nap pops on and off, without an ease, and applies over any clip.
+#[allow(clippy::type_complexity)]
+pub fn pose_idle_dwarf(
+    mirror: Res<crate::ingest::MirrorResource>,
+    mut players: Query<(BevyEntity, &mut Transform), (With<AnimationPlayer>, With<SlumpRest>)>,
+    parents: Query<&ChildOf>,
+    dwarves: Query<&WorldProjected, With<DwarfClip>>,
+) {
+    let napping: std::collections::BTreeSet<u32> = mirror
+        .0
+        .entities()
+        .filter(|entity| entity.idle == Some(protocol::IdleKind::Nap))
+        .map(|entity| entity.id)
+        .collect();
+    for (entity, mut transform) in players.iter_mut() {
+        let mut current = entity;
+        let mut dwarf = None;
+        for _ in 0..8 {
+            if let Ok(id) = dwarves.get(current) {
+                dwarf = Some(id.0);
+                break;
+            }
+            match parents.get(current) {
+                Ok(parent) => current = parent.0,
+                Err(_) => break,
+            }
+        }
+        if dwarf.is_some_and(|dwarf| napping.contains(&dwarf)) {
+            // Local -Z is his facing, so a backward pitch turns +Y toward +Z: a positive turn.
+            transform.rotation =
+                bevy::prelude::Quat::from_rotation_x(NAP_PITCH.to_radians()) * transform.rotation;
+        }
+    }
+}
+
 /// Applies presentation interpolation to dynamic wire projections only.
 /// Each dwarf's facing, recorded as every delta is applied rather than once per frame.
 ///
@@ -2957,6 +2998,25 @@ fn dig_yaw(entity: &protocol::Entity) -> Option<bevy::prelude::Quat> {
     entity_draw_rotation(entity.kind, Some(entity.pos), target)
 }
 
+/// 13.11 (Q5): the yaw toward the nearest campfire, while a dwarf stands by it (`gather` and
+/// `state: idle`); a dwarf walking to it faces his steps. `None` otherwise.
+///
+/// NOTE: the nearest campfire in the mirror stands for the one he walked to (the wire does not
+/// name it); the camp has one.
+fn fire_yaw(entity: &protocol::Entity, mirror: &Mirror) -> Option<bevy::prelude::Quat> {
+    if entity.idle != Some(protocol::IdleKind::Gather) || entity.state != protocol::JobState::Idle {
+        return None;
+    }
+    let fire = mirror
+        .entities()
+        .filter(|fire| fire.kind == EntityKind::Campfire)
+        .min_by_key(|fire| {
+            let d = [0, 1, 2].map(|axis| i64::from(fire.pos[axis] - entity.pos[axis]));
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2], fire.id)
+        })?;
+    entity_draw_rotation(entity.kind, Some(entity.pos), fire.pos)
+}
+
 /// Whether a dwarf's DRAWN body has reached the cell the wire puts him in. The client walks him
 /// there at `DWARF_WALK_CELLS_PER_SECOND`, about a second behind the wire. One rule for both the
 /// dig facing (the blend) and the dig clip (`sync_dwarf_work`), so the two cannot disagree.
@@ -2982,8 +3042,8 @@ impl DwarfHeadings {
                 self.0.insert(id, rotation);
             }
             // 12.5 AC6: a dwarf swinging at a dig faces the tile he is digging, a channel
-            // included (12.9: he works it from the next tile).
-            if let Some(rotation) = dig_yaw(entity) {
+            // included (12.9: he works it from the next tile). 13.11: one by the fire faces it.
+            if let Some(rotation) = dig_yaw(entity).or_else(|| fire_yaw(entity, mirror)) {
                 self.2.insert(id, rotation);
             } else if let Some(rotation) = self.2.remove(&id)
                 && stepped.is_none()
@@ -3011,7 +3071,11 @@ impl DwarfHeadings {
         self.0.clear();
         self.2 = mirror
             .entities()
-            .filter_map(|entity| dig_yaw(entity).map(|rotation| (entity.id, rotation)))
+            .filter_map(|entity| {
+                dig_yaw(entity)
+                    .or_else(|| fire_yaw(entity, mirror))
+                    .map(|rotation| (entity.id, rotation))
+            })
             .collect();
         self.1 = mirror
             .entities()

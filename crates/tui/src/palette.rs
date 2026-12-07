@@ -20,6 +20,9 @@ pub const STATUS_TEXT: Rgb = (150, 160, 170);
 /// 13.10 (Q6): a miserable dwarf's `☻`, a cold grey-blue in place of his tunic. A hungry one keeps
 /// his tunic; the status line counts both, which survives `NO_COLOR` where this colour does not.
 pub const MISERY_COLOUR: Rgb = (110, 120, 150);
+/// 13.11 (Q6): a napping named dwarf is drawn as this in his tunic (or misery) colour. ASCII, so no
+/// terminal draws it as an emoji.
+pub const NAP_GLYPH: char = 'z';
 
 const DIM_PERCENT: [u16; PEEK_DEPTH] = [55, 35, 22];
 
@@ -377,6 +380,7 @@ mod tests {
         }
 
         assert_eq!(MISERY_COLOUR, (110, 120, 150));
+        assert_eq!(NAP_GLYPH, 'z');
 
         for (colour, fg) in [
             (DwarfColour::Red, (178, 58, 52)),

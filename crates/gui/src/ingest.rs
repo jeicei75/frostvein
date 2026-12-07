@@ -803,6 +803,7 @@ pub fn projection_systems(app: &mut App) {
                 crate::project::drive_dwarf_walk,
                 crate::project::nudge_dwarf_for_cut,
                 crate::project::slump_miserable_dwarf,
+                crate::project::pose_idle_dwarf,
                 crate::project::apply_dwarf_tunics,
                 crate::project::sync_cut_tint_marks,
                 crate::project::apply_cut_tint,
@@ -820,7 +821,8 @@ pub fn projection_systems(app: &mut App) {
         .add_systems(Update, update_name_readout.after(ProjectionSet))
         .add_systems(Update, update_goal_readout.after(ProjectionSet))
         .add_systems(Update, report_trade_changes.after(ingest_messages))
-        .add_systems(Update, report_misery_changes.after(ingest_messages));
+        .add_systems(Update, report_misery_changes.after(ingest_messages))
+        .add_systems(Update, report_idle_changes.after(ingest_messages));
     // The toggles resource is initialised HERE, beside the systems that READ it, not only in
     // `client_systems`. Registering a system in one app-builder while its resource is created in
     // another is the same defect this function's own doc comment describes: `crates/gui/tests/
@@ -1916,6 +1918,46 @@ fn report_misery_changes(
     }
 }
 
+/// 13.11: the `gui dwarf {id} idle gather|nap|off` lines for every dwarf whose wire activity
+/// differs from the last look, the misery lines' shape. A wanderer and a job holder read `off`.
+fn idle_change_lines(
+    seen: &mut Option<std::collections::BTreeMap<u32, Option<protocol::IdleKind>>>,
+    mirror: &Mirror,
+) -> Vec<String> {
+    let now: std::collections::BTreeMap<u32, Option<protocol::IdleKind>> = mirror
+        .entities()
+        .filter(|entity| entity.kind == protocol::EntityKind::Dwarf)
+        .map(|entity| (entity.id, entity.idle))
+        .collect();
+    let lines = match seen.as_ref() {
+        None => Vec::new(),
+        Some(before) => now
+            .iter()
+            .filter(|(id, idle)| before.get(id).is_some_and(|old| old != *idle))
+            .map(|(id, idle)| {
+                let word = match idle {
+                    Some(protocol::IdleKind::Gather) => "gather",
+                    Some(protocol::IdleKind::Nap) => "nap",
+                    None => "off",
+                };
+                format!("gui dwarf {id} idle {word}")
+            })
+            .collect(),
+    };
+    *seen = Some(now);
+    lines
+}
+
+/// NOTE: printed from the MIRROR, like the misery lines, so it reports only the daemon's word.
+fn report_idle_changes(
+    mirror: Res<MirrorResource>,
+    mut seen: Local<Option<std::collections::BTreeMap<u32, Option<protocol::IdleKind>>>>,
+) {
+    for line in idle_change_lines(&mut seen, &mirror.0) {
+        eprintln!("{line}");
+    }
+}
+
 /// The coloured pieces of the name slot, read from the MIRROR: the trade shown is the one the
 /// daemon last reported, never the one a key asked for.
 fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Color)> {
@@ -1942,7 +1984,11 @@ fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Co
                 let need = client_core::need_text(entity)
                     .map(|need| format!(" {need}"))
                     .unwrap_or_default();
-                spans.push((format!("{trade}{need}   T: change trade"), grey));
+                // 13.11 (Q5): and the idle activity after the need.
+                let idle = client_core::idle_text(entity)
+                    .map(|idle| format!(" {idle}"))
+                    .unwrap_or_default();
+                spans.push((format!("{trade}{need}{idle}   T: change trade"), grey));
             }
             None => spans.push((name, color)),
         }
@@ -4379,6 +4425,55 @@ mod tests {
         assert!(
             super::trade_change_lines(&mut seen, &changed).is_empty(),
             "a change is reported once"
+        );
+    }
+
+    /// 13.11: the `idle gather|nap|off` line is printed from the MIRROR, once per change, and the
+    /// selection panel names the activity after the trade (`by the fire` only once he stands).
+    #[test]
+    fn an_idle_line_is_reported_once_per_change_and_the_panel_names_the_activity() {
+        let mut seen = None;
+        let mut crew = crew_snapshot();
+        let mirror = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert!(super::idle_change_lines(&mut seen, &mirror).is_empty());
+        crew.entities[2].idle = Some(protocol::IdleKind::Nap);
+        let napping = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert_eq!(
+            super::idle_change_lines(&mut seen, &napping),
+            vec!["gui dwarf 3 idle nap".to_owned()]
+        );
+        assert!(super::idle_change_lines(&mut seen, &napping).is_empty());
+        let panel = |mirror: &Mirror| -> String {
+            super::name_readout_spans(mirror, Some(3))
+                .into_iter()
+                .map(|(text, _)| text)
+                .collect()
+        };
+        assert!(
+            panel(&napping).contains(" napping   T: change trade"),
+            "{:?}",
+            panel(&napping)
+        );
+        crew.entities[2].idle = Some(protocol::IdleKind::Gather);
+        crew.entities[2].state = protocol::JobState::Walk;
+        let walking = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert_eq!(
+            super::idle_change_lines(&mut seen, &walking),
+            vec!["gui dwarf 3 idle gather".to_owned()]
+        );
+        assert!(!panel(&walking).contains("fire"), "{:?}", panel(&walking));
+        crew.entities[2].state = protocol::JobState::Idle;
+        let by_fire = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert!(
+            panel(&by_fire).contains(" by the fire   T: change trade"),
+            "{:?}",
+            panel(&by_fire)
+        );
+        crew.entities[2].idle = None;
+        let wandering = Mirror::from_snapshot(crew).unwrap();
+        assert_eq!(
+            super::idle_change_lines(&mut seen, &wandering),
+            vec!["gui dwarf 3 idle off".to_owned()]
         );
     }
 

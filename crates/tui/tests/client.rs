@@ -2263,3 +2263,94 @@ fn the_status_line_counts_a_dwarf_turning_miserable_under_no_color() {
         assert!(line.contains("hungry 1  miserable 1"), "{line}");
     }
 }
+
+/// 13.11 AC 8: a named dwarf turning to a nap through the real binary: his map cell becomes `z`
+/// and the status line's idle counts follow the wire. Napping from the delta of tick 9.
+#[test]
+fn a_dwarf_turning_to_a_nap_is_drawn_z_and_counted() {
+    let dwarf = |napping: bool| protocol::Entity {
+        id: 1,
+        kind: protocol::EntityKind::Dwarf,
+        pos: [0, 0, 1],
+        state: protocol::JobState::Idle,
+        light: None,
+        identity: Some(protocol::Identity {
+            name: protocol::DwarfName::Ori,
+            epithet: protocol::Epithet::Ironhand,
+            colour: protocol::DwarfColour::Blue,
+        }),
+        profession: None,
+        job: None,
+        carrying: None,
+        hungry: None,
+        miserable: None,
+        idle: napping.then_some(protocol::IdleKind::Nap),
+    };
+    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind nap stub");
+    let port = listener.local_addr().unwrap().port();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_tui"))
+        .arg(port.to_string())
+        .arg("--frames")
+        .arg("4")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn tui capture");
+    let server = thread::spawn(move || {
+        let mut stream = accept_with_timeout(&listener);
+        let mut snapshot: protocol::Snapshot =
+            serde_json::from_str(snapshot_line().trim_end()).unwrap();
+        snapshot.entities = vec![dwarf(false)];
+        stream
+            .write_all(format!("{}\n", serde_json::to_string(&snapshot).unwrap()).as_bytes())
+            .unwrap();
+        for tick in 8..=11 {
+            let mut delta: protocol::Delta =
+                serde_json::from_str(delta_line(tick).trim_end()).unwrap();
+            delta.entities = vec![dwarf(tick >= 9)];
+            stream
+                .write_all(format!("{}\n", serde_json::to_string(&delta).unwrap()).as_bytes())
+                .unwrap();
+            thread::sleep(Duration::from_millis(20));
+        }
+        thread::sleep(Duration::from_millis(500));
+    });
+    let mut stdout = String::new();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut stdout)
+        .unwrap();
+    let status = child.wait().unwrap();
+    server.join().unwrap();
+    assert!(status.success(), "tui exited with {status}");
+    // One frame per status line: the map rows, the roster, the status line, the help line.
+    let lines: Vec<String> = stdout.lines().map(strip_ansi).collect();
+    let frames: Vec<(String, String, String)> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| line.starts_with("tick "))
+        .map(|(at, status)| {
+            let start = lines[..at]
+                .iter()
+                .rposition(|line| line.starts_with("d dig"))
+                .map_or(0, |help| help + 1);
+            (
+                lines[start..at - 1].concat(),
+                lines[at - 1].clone(),
+                status.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(frames.len(), 4, "{frames:?}");
+    let (map, roster, status) = &frames[0];
+    assert!(map.contains('☻') && !map.contains('z'), "{map}");
+    assert!(roster.trim_end().ends_with("Ori Ironhand"), "{roster}");
+    assert!(status.contains("N up  fire 0  nap 0"), "{status}");
+    for (map, roster, status) in &frames[1..] {
+        assert!(map.contains('z') && !map.contains('☻'), "{map}");
+        assert!(roster.contains("Ori Ironhand napping"), "{roster}");
+        assert!(status.contains("N up  fire 0  nap 1"), "{status}");
+    }
+}

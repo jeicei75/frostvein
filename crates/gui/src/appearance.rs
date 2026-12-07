@@ -314,6 +314,9 @@ pub const CUT_OFFSET: f32 = 0.35;
 pub const SLUMP_PITCH: f32 = 20.0;
 /// 13.10 (Q5): and sunk this many CELLS.
 pub const SLUMP_SINK: f32 = 0.05;
+/// 13.11 (Q5): a napping dwarf is drawn pitched back this many DEGREES about his feet, lying on
+/// his back. A plain pose judged at the seat, not an art round.
+pub const NAP_PITCH: f32 = 85.0;
 
 /// Rests the shrunken item on the tile floor rather than leaving it floating mid-voxel, which is
 /// where a centred sub-unit cube would otherwise sit. The chips are already low for this reason.

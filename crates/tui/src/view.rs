@@ -5,10 +5,10 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use protocol::{Command, DesignationKind, Dims, EntityKind, Speed, Tile};
 
 use crate::palette::{
-    BLANK, Cell, MISERY_COLOUR, PEEK_DEPTH, STATUS_TEXT, berries_item_cell, bloodstone_item_cell,
-    carrier_cell, crowd_cell, cursor_cell, designation_cell, dim, dwarf_colour, entity_cell,
-    growing_bush_cell, item_cell, marked_bush_cell, pending_rect_cell, ripe_bush_cell,
-    stored_berries_item_cell, stored_bloodstone_item_cell, stored_item_cell,
+    BLANK, Cell, MISERY_COLOUR, NAP_GLYPH, PEEK_DEPTH, STATUS_TEXT, berries_item_cell,
+    bloodstone_item_cell, carrier_cell, crowd_cell, cursor_cell, designation_cell, dim,
+    dwarf_colour, entity_cell, growing_bush_cell, item_cell, marked_bush_cell, pending_rect_cell,
+    ripe_bush_cell, stored_berries_item_cell, stored_bloodstone_item_cell, stored_item_cell,
     stored_tetrahedrite_item_cell, stored_wood_item_cell, tetrahedrite_item_cell, tile_cell,
     wood_item_cell, zone_cell,
 };
@@ -451,10 +451,14 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
                 // 12.2 (Wolf): a named dwarf is `☻` in his tunic colour; job and carry state leave
                 // his glyph. Not `☺`: it is emoji-capable, and Windows Terminal paints it as a
                 // yellow emoji face that ignores the colour. 13.10: a miserable one is drawn in
-                // `MISERY_COLOUR` instead.
+                // `MISERY_COLOUR` instead. 13.11 (Q6): a napping one is `NAP_GLYPH`.
                 match entity.identity {
                     Some(identity) => Cell {
-                        glyph: '☻',
+                        glyph: if entity.idle == Some(protocol::IdleKind::Nap) {
+                            NAP_GLYPH
+                        } else {
+                            '☻'
+                        },
                         fg: if entity.miserable == Some(true) {
                             MISERY_COLOUR
                         } else {
@@ -505,6 +509,13 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
                 .filter(|entity| need(entity) == Some(true))
                 .count()
         };
+        // 13.11 (Q6): the idle counts, spelled as the roster spells them.
+        let idling = |word: &str| {
+            mirror
+                .entities()
+                .filter(|entity| client_core::idle_text(entity) == Some(word))
+                .count()
+        };
         let hungry = needing(|entity| entity.hungry);
         let miserable = needing(|entity| entity.miserable);
         let speed = match state.speed {
@@ -536,6 +547,16 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
         if mirror.entities().any(|entity| entity.hungry.is_some()) {
             status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));
         }
+        // 13.11 (Q6): last, so at 80 columns they clip first. NOTE: the wire sends no idle for a
+        // wanderer, so no client can tell a world that reports idle from one where all wander;
+        // the counts show whenever the map holds a dwarf.
+        if dwarves > 0 {
+            status.push_str(&format!(
+                "  fire {}  nap {}",
+                idling("by the fire"),
+                idling("napping")
+            ));
+        }
         status
     };
     let goal_y = h - FOOTER_ROWS;
@@ -559,11 +580,16 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
     let roster = mirror
         .entities()
         .filter_map(|entity| {
-            entity
-                .identity
-                .map(|identity| (identity, entity.profession, client_core::need_text(entity)))
+            entity.identity.map(|identity| {
+                (
+                    identity,
+                    entity.profession,
+                    client_core::need_text(entity),
+                    client_core::idle_text(entity),
+                )
+            })
         })
-        .flat_map(|(identity, profession, need)| {
+        .flat_map(|(identity, profession, need, idle)| {
             let fg = dwarf_colour(identity.colour);
             let name = format!(
                 "{} {}",
@@ -581,6 +607,12 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
                 .chars()
                 .chain(
                     need.map(|need| format!(" {need}"))
+                        .unwrap_or_default()
+                        .chars(),
+                )
+                // 13.11 (Q6): and the idle activity after the need.
+                .chain(
+                    idle.map(|idle| format!(" {idle}"))
                         .unwrap_or_default()
                         .chars(),
                 )
@@ -1421,6 +1453,104 @@ mod tests {
         );
     }
 
+    /// 13.11 (Q6): a napping dwarf is `z` in his tunic (or misery) colour; a dwarf by the fire
+    /// keeps his `☻`; the roster names each after the trade and any need, and the status line
+    /// counts them last. A dwarf walking to the fire reads as any walker.
+    #[test]
+    fn a_napping_dwarf_is_drawn_z_and_the_roster_and_status_name_idle_dwarves() {
+        let dims = Dims { x: 5, y: 3, z: 3 };
+        let mut snapshot = empty_snapshot(dims);
+        let named = |id, x, name, state, idle, miserable| Entity {
+            id,
+            kind: EntityKind::Dwarf,
+            pos: [x, 1, 1],
+            state,
+            light: None,
+            identity: Some(protocol::Identity {
+                name,
+                epithet: protocol::Epithet::Ironhand,
+                colour: protocol::DwarfColour::Blue,
+            }),
+            profession: Some(protocol::Profession::Miner),
+            job: None,
+            carrying: None,
+            hungry: Some(miserable),
+            miserable: Some(miserable),
+            idle,
+        };
+        let (nap, gather) = (
+            Some(protocol::IdleKind::Nap),
+            Some(protocol::IdleKind::Gather),
+        );
+        snapshot.entities = vec![
+            named(1, 1, protocol::DwarfName::Ori, JobState::Idle, nap, false),
+            named(2, 2, protocol::DwarfName::Nori, JobState::Idle, nap, true),
+            named(
+                3,
+                3,
+                protocol::DwarfName::Dori,
+                JobState::Idle,
+                gather,
+                false,
+            ),
+            named(
+                4,
+                4,
+                protocol::DwarfName::Bifur,
+                JobState::Walk,
+                gather,
+                false,
+            ),
+        ];
+
+        let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 5, 6);
+        let tunic = dwarf_colour(protocol::DwarfColour::Blue);
+        assert_eq!(
+            framebuffer.cell(1, 1),
+            Cell {
+                glyph: NAP_GLYPH,
+                fg: tunic
+            }
+        );
+        assert_eq!(
+            framebuffer.cell(2, 1),
+            Cell {
+                glyph: NAP_GLYPH,
+                fg: MISERY_COLOUR
+            }
+        );
+        assert_eq!(
+            framebuffer.cell(3, 1),
+            Cell {
+                glyph: '☻',
+                fg: tunic
+            }
+        );
+        assert_eq!(framebuffer.cell(4, 1).glyph, '☻');
+
+        let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 160, 6);
+        let row: String = (0..160).map(|x| framebuffer.cell(x, 3).glyph).collect();
+        assert!(
+            row.starts_with(
+                "Ori Ironhand miner napping  Nori Ironhand miner miserable napping  \
+                 Dori Ironhand miner by the fire  Bifur Ironhand miner  "
+            ),
+            "{row:?}"
+        );
+        assert_eq!(
+            framebuffer.cell(19, 3).fg,
+            STATUS_TEXT,
+            "the word is status grey"
+        );
+        let status: String = (0..160).map(|x| framebuffer.cell(x, 4).glyph).collect();
+        assert!(
+            status
+                .trim_end()
+                .ends_with("hungry 1  miserable 1  fire 1  nap 2"),
+            "{status:?}"
+        );
+    }
+
     /// 13.10 (Q6): a miserable dwarf's `☻` is `MISERY_COLOUR` and a hungry one keeps his tunic;
     /// the roster puts the need after the trade, and the status line counts both.
     #[test]
@@ -1528,14 +1658,18 @@ mod tests {
         let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
         assert_eq!(
             status.trim_end(),
-            "tick 0  normal  z 1/2  dwarves 3  N up  hungry 0  miserable 0"
+            "tick 0  normal  z 1/2  dwarves 3  N up  hungry 0  miserable 0  fire 0  nap 0"
         );
         for entity in &mut snapshot.entities {
             (entity.hungry, entity.miserable) = (None, None);
         }
         let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), 80, 6);
         let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
-        assert_eq!(status.trim_end(), "tick 0  normal  z 1/2  dwarves 3  N up");
+        // 13.11 re-pin: the idle counts follow any dwarf, need or none.
+        assert_eq!(
+            status.trim_end(),
+            "tick 0  normal  z 1/2  dwarves 3  N up  fire 0  nap 0"
+        );
     }
 
     /// 12.2 (Wolf at the seat): a named dwarf is `☻` in his tunic colour, carrying or not, so the
@@ -2304,9 +2438,10 @@ mod tests {
         let framebuffer = render(&mirror(&snapshot), &state, 78, 4);
         let status: String = (0..78).map(|x| framebuffer.cell(x, 2).glyph).collect();
 
+        // 13.11 re-pin: the idle counts close the line whenever a dwarf is on the map.
         assert_eq!(
             status,
-            "tick 87  normal  z 19/31  dwarves 3  N up                                     "
+            "tick 87  normal  z 19/31  dwarves 3  N up  fire 0  nap 0                      "
         );
     }
 
@@ -2416,8 +2551,9 @@ mod tests {
                 })
                 .collect();
             // Worst case with the compass appended is 46 of 80 columns, so the budget this
-            // test guards still holds with room to spare.
-            let expected = format!("tick 9999999  {wire_name}  z 19/31  dwarves 5  N up");
+            // test guards still holds with room to spare. 13.11: 61 with the idle counts.
+            let expected =
+                format!("tick 9999999  {wire_name}  z 19/31  dwarves 5  N up  fire 0  nap 0");
 
             let framebuffer = render(&mirror(&snapshot), &state, 80, 4);
             let rendered_width = (0..80)
@@ -2435,7 +2571,7 @@ mod tests {
             assert_eq!(rendered_width, expected_width);
             assert_eq!(rendered, expected);
             // The LAST character of the line, pinning that nothing was truncated off the tail.
-            assert_eq!(framebuffer.cell((expected_width - 1) as u16, 2).glyph, 'p');
+            assert_eq!(framebuffer.cell((expected_width - 1) as u16, 2).glyph, '0');
         }
     }
 

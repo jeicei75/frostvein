@@ -97,6 +97,16 @@ pub fn need_text(entity: &protocol::Entity) -> Option<&'static str> {
     }
 }
 
+/// 13.11: the one spelling of an idle dwarf's activity, shared by both clients: `napping`, or
+/// `by the fire` once he stands there (a dwarf walking to it reads as any walker), else nothing.
+pub fn idle_text(entity: &protocol::Entity) -> Option<&'static str> {
+    match (entity.idle, entity.state) {
+        (Some(protocol::IdleKind::Nap), _) => Some("napping"),
+        (Some(protocol::IdleKind::Gather), protocol::JobState::Idle) => Some("by the fire"),
+        _ => None,
+    }
+}
+
 /// The one spelling of a goal's item kind, shared by both clients.
 pub fn goal_kind_text(kind: ItemKind) -> &'static str {
     match kind {

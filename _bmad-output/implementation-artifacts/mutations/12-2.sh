@@ -41,9 +41,10 @@ import pathlib
 p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
 # Re-pointed 2026-10-02 (12.4): the roster now pairs each identity with the dwarf's profession.
 # Re-pointed 2026-11-26 (13.10): the roster pairs each identity with the dwarf's need too.
-old = '                .identity\n                .map(|identity| (identity, entity.profession, client_core::need_text(entity)))\n'
+# Re-pointed 2026-12-07 (13.11): and with the idle activity, which fmt wraps onto one call.
+old = '            entity.identity.map(|identity| {\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                .identity\n                .filter(|_| false)\n                .map(|identity| (identity, entity.profession, client_core::need_text(entity)))\n'))
+p.write_text(s.replace(old, '            entity.identity.filter(|_| false).map(|identity| {\n'))
 PY
 
 mutation "one material for all dwarves" gui a_dwarfs_tunic_material_follows_his_identity_and_a_swap_swaps_it <<'PY'
@@ -98,9 +99,10 @@ mutation "named tui dwarf drawn as the emoji-capable smiley" tui a_named_dwarf_i
 import pathlib
 p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
 # Re-pointed 2026-11-26 (13.10): the tunic colour gives way to the misery colour.
-old = "                        glyph: '☻',\n                        fg: if entity.miserable == Some(true) {\n"
+# Re-pointed 2026-12-07 (13.11): a napping dwarf is `NAP_GLYPH`, every other named one `☻`.
+old = "                        } else {\n                            '☻'\n                        },\n"
 assert s.count(old) == 1
-p.write_text(s.replace(old, "                        glyph: '☺',\n                        fg: if entity.miserable == Some(true) {\n"))
+p.write_text(s.replace(old, "                        } else {\n                            '☺'\n                        },\n"))
 PY
 
 mutation "deselect keeps the selected focal distance" gui depth_of_field_focuses_the_selected_dwarf_not_the_rigs_aim_point <<'PY'

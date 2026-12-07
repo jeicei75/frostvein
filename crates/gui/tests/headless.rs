@@ -7127,6 +7127,179 @@ fn a_miserable_dwarfs_armature_slumps_with_the_flag_and_his_entity_does_not_move
     assert_eq!(back.rotation, Quat::IDENTITY);
 }
 
+/// 13.11 (Q5): a napping dwarf's ARMATURE node is drawn pitched back `NAP_PITCH`, and comes back
+/// to rest exactly when the mirror's activity clears; the dwarf entity never moves and a dwarf
+/// not napping stands.
+#[test]
+fn a_napping_dwarfs_armature_lies_back_with_the_activity_and_his_entity_does_not_move() {
+    use bevy::prelude::{AnimationPlayer, ChildOf, Quat, Transform, Vec3};
+    use gui::appearance::NAP_PITCH;
+    let mut app = headless_app(snapshot(
+        vec![Tile::Empty, Tile::Empty],
+        vec![dwarf(7, [0, 0, 0]), dwarf(8, [1, 0, 0])],
+    ));
+    app.update();
+    let rest = Vec3::new(0.0, 0.0, -0.175_165_92);
+    let dwarf_entity = |app: &mut App, id: u32| {
+        app.world_mut()
+            .query::<(bevy::prelude::Entity, &WorldProjected)>()
+            .iter(app.world())
+            .find(|(_, marker)| marker.0 == id)
+            .map(|(entity, _)| entity)
+            .unwrap()
+    };
+    for id in [7, 8] {
+        let parent = dwarf_entity(&mut app, id);
+        app.world_mut().spawn((
+            AnimationPlayer::default(),
+            Transform::from_translation(rest),
+            ChildOf(parent),
+        ));
+    }
+    let armature = |app: &mut App, id: u32| -> Transform {
+        let parent = dwarf_entity(app, id);
+        *app.world_mut()
+            .query::<(&AnimationPlayer, &Transform, &ChildOf)>()
+            .iter(app.world())
+            .find(|(_, _, child_of)| child_of.0 == parent)
+            .map(|(_, transform, _)| transform)
+            .unwrap()
+    };
+    let drawn = |app: &mut App, id: u32| -> Transform {
+        *app.world_mut()
+            .query::<(&WorldProjected, &Transform)>()
+            .iter(app.world())
+            .find(|(marker, _)| marker.0 == id)
+            .map(|(_, transform)| transform)
+            .unwrap()
+    };
+    let idle = |mut entity: protocol::Entity, kind: Option<protocol::IdleKind>| {
+        entity.idle = kind;
+        entity
+    };
+    for _ in 0..3 {
+        app.update();
+    }
+    let cell = drawn(&mut app, 7);
+
+    apply_delta(
+        &mut app,
+        delta_at(
+            1,
+            Vec::new(),
+            vec![
+                idle(
+                    working(7, [0, 0, 0], JobState::Idle, None, None),
+                    Some(protocol::IdleKind::Nap),
+                ),
+                idle(
+                    working(8, [1, 0, 0], JobState::Idle, None, None),
+                    Some(protocol::IdleKind::Gather),
+                ),
+            ],
+        ),
+    );
+    for _ in 0..3 {
+        app.update();
+    }
+    let napping = armature(&mut app, 7);
+    assert!(
+        napping
+            .rotation
+            .abs_diff_eq(Quat::from_rotation_x(NAP_PITCH.to_radians()), 1e-6),
+        "{napping:?}"
+    );
+    assert_eq!(napping.translation, rest);
+    assert_eq!(
+        armature(&mut app, 8).rotation,
+        Quat::IDENTITY,
+        "a gatherer stands"
+    );
+    assert_eq!(drawn(&mut app, 7), cell, "the dwarf entity must not move");
+
+    apply_delta(
+        &mut app,
+        delta_at(
+            2,
+            Vec::new(),
+            vec![idle(
+                working(7, [0, 0, 0], JobState::Idle, None, None),
+                None,
+            )],
+        ),
+    );
+    for _ in 0..3 {
+        app.update();
+    }
+    assert_eq!(
+        armature(&mut app, 7).rotation,
+        Quat::IDENTITY,
+        "the nap must clear exactly"
+    );
+}
+
+/// 13.11 (Q5): a dwarf standing by the fire faces it; one walking to it faces his steps.
+#[test]
+fn a_dwarf_by_the_fire_faces_it() {
+    use bevy::prelude::Quat;
+    use std::f32::consts::FRAC_PI_2;
+    let east = Quat::from_rotation_y(-FRAC_PI_2);
+    // A delta carries the whole entity list, so the fire rides in every one.
+    let fire = protocol::Entity {
+        id: 9,
+        kind: protocol::EntityKind::Campfire,
+        pos: [3, 1, 0],
+        state: JobState::Idle,
+        light: Some(protocol::LightKind::Campfire),
+        identity: None,
+        profession: None,
+        job: None,
+        carrying: None,
+        hungry: None,
+        miserable: None,
+        idle: None,
+    };
+    let mut app = headless_app(snapshot_with_dims(
+        Dims { x: 4, y: 4, z: 1 },
+        vec![Tile::Empty; 16],
+        vec![dwarf(7, [0, 1, 0]), fire],
+    ));
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+        100,
+    )));
+    app.update();
+    let gather = |state| {
+        let mut entity = working(7, [0, 1, 0], state, None, None);
+        entity.idle = Some(protocol::IdleKind::Gather);
+        entity
+    };
+    // Walking to it: no turn, so he does not face east.
+    apply_delta(
+        &mut app,
+        delta_at(1, Vec::new(), vec![gather(JobState::Walk), fire]),
+    );
+    for _ in 0..20 {
+        app.update();
+    }
+    let walking = drawn_rotation(&mut app, 7);
+    assert!(
+        walking.dot(east).abs() < 1.0 - 1e-3,
+        "a walker turned to the fire, drew {walking:?}"
+    );
+    apply_delta(
+        &mut app,
+        delta_at(2, Vec::new(), vec![gather(JobState::Idle), fire]),
+    );
+    for _ in 0..20 {
+        app.update();
+    }
+    let drawn = drawn_rotation(&mut app, 7);
+    assert!(
+        drawn.dot(east).abs() > 1.0 - 1e-5,
+        "a fire to his east faces east, drew {drawn:?}"
+    );
+}
+
 /// 12.7 Task 0.1: and he faces the trunk while he does it.
 #[test]
 fn a_woodcutter_working_a_cut_faces_the_trunk() {
