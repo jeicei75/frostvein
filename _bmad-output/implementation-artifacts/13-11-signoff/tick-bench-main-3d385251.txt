@@ -1,0 +1,22 @@
+building 91a5841042ecb9854af4cc99ab672ced271e9354 ...
+building 3d385251950c94d3917d3379a77804919e24a353 ...
+building control (91a5841042ecb9854af4cc99ab672ced271e9354) ...
+base 91a5841042ecb9854af4cc99ab672ced271e9354
+head 3d385251950c94d3917d3379a77804919e24a353
+control: base again, functions shuffled (--shuffle-sections=*=1)
+runs 5 per build, interleaved; load before: 3.44, 2.45, 2.65
+scenario                  base_ms    head_ms    delta  control base_floor head_floor  ctl_floor  state  verdict
+big-pile                   0.0408     0.0390    -4.4%    -1.3%      13.5%       5.4%       5.5%  differ within floor
+deep-pit                   0.0251     0.0264    +5.3%    +1.4%       8.8%      11.0%       4.7%  differ within floor
+dig-loop                   0.0230     0.0235    +2.2%    +3.4%       2.2%       7.7%      13.5%  differ within floor
+full-pile-crowd            0.0306     0.0308    +0.9%    -0.1%       2.3%       2.9%       7.2%  differ within floor
+idle-two-hundred           0.0520     0.0849   +63.2%    -0.4%       6.5%       1.8%       3.5%  differ BEYOND FLOOR
+plan-compact-piles         0.0450     0.0465    +3.4%    +1.5%       4.0%       1.1%       2.0%  differ within floor
+plan-far-piles             0.0407     0.0409    +0.6%    -1.7%       5.7%       5.6%       5.8%  differ within floor
+plan-spread-piles          0.0459     0.0469    +2.0%    +0.6%       7.4%       2.6%       6.5%  differ within floor
+plan                       0.0390     0.0405    +3.8%    +1.2%       4.4%       5.4%       2.5%  differ within floor
+seat-slow                  0.0704     0.0714    +1.3%    +1.0%       4.4%       6.6%       9.4%  differ within floor
+stuck-tunnel               0.0268     0.0269    +0.4%    -0.3%       6.0%       2.6%       2.2%  differ within floor
+they-keep-coming           0.1011     0.1072    +6.0%    +0.1%       3.9%       3.7%       3.2%  differ BEYOND FLOOR
+two-hundred-on-256         5.0996     5.0760    -0.5%    +0.3%       2.1%       4.0%       3.4%  differ within floor
+load after: 1.20, 1.66, 2.23

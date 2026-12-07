@@ -1570,3 +1570,31 @@ fn a_save_missing_a_hunger_key_does_not_decode() {
         .remove("hunger");
     assert!(serde_json::from_value::<sim_core::SaveState>(no_dwarf_hunger).is_err());
 }
+
+/// 13.11 AC 7: a world saved while dwarves walk to the fire, stand by it and nap loads and steps
+/// as the never-saved world does.
+#[test]
+fn a_world_saved_mid_idle_activity_loads_and_steps_identically() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let resting = |world: &World| {
+        let idle = world.idle();
+        let has = |kind: fn(&sim_core::Idle) -> bool| idle.iter().any(|(_, idle)| kind(idle));
+        has(|idle| matches!(idle, sim_core::Idle::ToFire { .. }))
+            && has(|idle| {
+                matches!(
+                    idle,
+                    sim_core::Idle::AtFire { .. } | sim_core::Idle::Nap { .. }
+                )
+            })
+    };
+    while !resting(&world) {
+        assert!(world.tick() < 3_000, "no walk to the fire beside a rest");
+        world.step();
+    }
+    let mut loaded = World::from_save(serde_json::from_slice(&encode(&world)).unwrap());
+    assert_eq!(loaded.idle(), world.idle());
+    let end = world.tick() + 1_000;
+    step_to(&mut world, end);
+    step_to(&mut loaded, end);
+    assert_eq!(encode(&loaded), encode(&world));
+}

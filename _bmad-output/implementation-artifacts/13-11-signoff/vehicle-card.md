@@ -1,0 +1,74 @@
+# 13.11 seat card: idle at the fire (AC 13)
+
+One run on the branch `story-13-11-idle-at-the-fire`: a fresh game with no orders.
+
+## What changed
+
+A dwarf with no job now has an idle life. Your Q2 numbers ship as written, and the timing gets tuned later.
+
+- **Wander.** He strolls within 5 cells of the cell he spawned on (each dwarf has his own spot, not the camp's).
+  He takes ramps up and down like any walk (#186), and pauses a seeded 0 to 2 s (at Normal) after each step, so
+  no two dwarves keep one rhythm.
+- **Gather at the fire.** Now and then (25% of the choices, every 300 ticks) a dwarf within 48 cells of the
+  campfire walks to it and stands near it for 300 ticks. When the ring round the fire is full, a newcomer waits
+  up to 100 ticks for a gap, then stands where he got to.
+- **Nap.** Now and then (15%) he naps where he stands for 300 ticks.
+- After a stand by the fire or a nap he always wanders a full spell, so he never rests twice in a row.
+- **Work comes first.** Any job ends the activity on the tick he would have taken it anyway: a napper wakes for a
+  dig or a meal exactly when a wanderer would. A miserable dwarf stands, as 13.10 left him.
+- With 200 dwarves (the 256² bench) every one of them moves; before this story none did (#227).
+
+The look, plain (your Q5 and Q6 rulings):
+
+- **gui:** a napping dwarf lies on his back (tilted back 85°) where he stands. It pops on and off with no ease.
+  A dwarf standing by the fire turns to face it; one walking there looks like any walker. Click him and the panel
+  reads `miner napping` or `miner by the fire`, after any need. The gui's terminal prints
+  `gui dwarf N idle gather` / `nap` / `off` at each change.
+- **tui:** a napping dwarf is drawn `z` in his tunic colour; one by the fire keeps his `☻`. The roster adds
+  `napping` or `by the fire` after the trade and any need. The status line ends `fire F  nap N`, last, so at 80
+  columns it is the first thing clipped.
+
+## Run: the fresh game, no orders
+
+```bash
+# WSL, from the repo, at the branch HEAD
+cargo build --release -p simd
+target/release/simd 7451
+```
+
+```powershell
+# PowerShell, from D:\Workspace\frostvein
+.\scripts\launch-gui.ps1 -GuiArgs @('--subdiv','4','--perf-log','D:\Workspace\frostvein\.bin\13-11-seat-fresh.csv')
+```
+
+Give no orders. Speed up to fast4x and watch for two or three minutes.
+
+1. **Wanderers.** Each dwarf drifts about his own spot with small irregular pauses. Look for one on a slope
+   taking a ramp up or down a level.
+2. **The ring at the fire.** Within the first minute dwarves walk to the campfire one or two at a time and stand
+   round it, facing it, then wander off again.
+3. **Nappers.** Now and then one lies down on his back where he is, then gets up and walks on.
+4. **The crew growing.** New groups walk in at the edge as before. Each wanders about where his walk ended,
+   then joins the same life.
+
+Optional, the tui in a second WSL window during the run: `cargo run --release -p tui`. Look for `z` among the
+`☻`, the roster words and the `fire F  nap N` counts at the end of the status line.
+
+The perf log sits beside 13.10's for NFR13.
+
+## Questions
+
+**Q1. Is the idle crew alive and not boring at fast4x: wandering, gathering and napping in a mix you can see?**
+
+**Q2. Does the nap pose read: can you tell a napping dwarf at your usual zoom?**
+
+**Q3. Does the stand by the fire read: do the dwarves there face the fire?**
+
+**Q4. The tui (optional): do the `z`, the roster words and the status counts read?**
+
+Your answers in your own words, please. They go into the story as you say them. A concrete look defect named
+here is fixed in this story; anything else goes to an issue.
+
+## Sitting
+
+(Wolf's words go here.)

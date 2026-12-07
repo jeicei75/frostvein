@@ -370,6 +370,9 @@ fn stored_counts_one_item_per_zone_tile_as_the_sim_does() {
 /// `done=dig:275,cut:90 stored=60 cells=2194 foraged=32 food=25 eaten=32 hungry=13 miserable=0`:
 /// hungry dwarves leave their work to eat, stored berries first and wild bushes after, and the
 /// forage order needed no widening for `food` to stay up.
+/// 13.11 (`3d385251`) reads `done=dig:277,cut:90 stored=52 cells=2172 foraged=31 food=23
+/// eaten=33 hungry=12 miserable=0 moved=200`: an idle dwarf now walks off, gathers or naps
+/// between jobs, so dwarves stand elsewhere when they claim and the work lands in another order.
 #[test]
 #[ignore = "release: steps 256² crew 200 for 2500 ticks"]
 fn the_two_hundred_on_256_scenario_does_real_work() {

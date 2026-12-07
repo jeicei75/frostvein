@@ -7627,3 +7627,73 @@ fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
     // Positive: they did walk to the fire and hold there, rather than all giving up.
     assert_eq!(gave_up, 0, "gatherers with no route to the fire");
 }
+
+/// 13.11 (Q2): a rest, by the fire or a nap, ends in a full wander spell (`IDLE_SPELL_TICKS`,
+/// 300), so two rests never chain on one tile.
+#[test]
+fn a_rest_ends_in_a_full_wander_spell() {
+    let world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let until = world.tick() + 5;
+    let mut world = edited(world, |save| {
+        save.dwarves[0].idle = sim_core::Idle::Nap { until };
+        save.dwarves[1].idle = sim_core::Idle::AtFire { until };
+    });
+    let mut ended = [None; 2];
+    while ended.iter().any(Option::is_none) {
+        assert!(world.tick() < until + 100, "a rest outlived its end");
+        world.step();
+        let idle = world.idle();
+        for (end, (_, now)) in ended.iter_mut().zip(idle) {
+            if end.is_none() && matches!(now, sim_core::Idle::Wander { .. }) {
+                *end = Some((world.tick(), now));
+            }
+        }
+    }
+    for (tick, idle) in ended.into_iter().flatten() {
+        assert_eq!(idle, sim_core::Idle::Wander { until: tick + 300 });
+    }
+}
+
+/// 13.11 (Q2): a dwarf farther than `GATHER_RANGE` (48) from every campfire on either axis never
+/// walks to it. Dwarf 0 is moved to the farthest standable cell east of the fire; on his own start
+/// he walks to it inside the same run (the positive control).
+#[test]
+fn a_dwarf_beyond_the_gather_range_never_walks_to_the_fire() {
+    let world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let fire = world
+        .emitters()
+        .into_iter()
+        .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+        .unwrap()
+        .1;
+    let gathers = |mut world: World| -> bool {
+        for _ in 0..3_000 {
+            world.step();
+            if matches!(
+                world.idle()[0].1,
+                sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. }
+            ) {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(
+        gathers(World::from_save(world.to_save())),
+        "near the fire he gathers"
+    );
+    let far = (fire.x + 49..world.dims().x as i32)
+        .rev()
+        .flat_map(|x| (0..world.dims().z as i32).map(move |z| Pos { x, y: fire.y, z }))
+        .find(|pos| is_standable(&world, *pos))
+        .expect("a standable cell east of the gather range");
+    let away = edited(world, |save| {
+        save.dwarves[0].pos = far;
+        save.dwarves[0].home = far;
+        save.dwarves[0].path = Vec::new();
+    });
+    assert!(
+        !gathers(away),
+        "from {far:?} he walked to the fire at {fire:?}"
+    );
+}
