@@ -177,6 +177,26 @@
     "schema": 2,
     "turns": 201
   },
+  "08119019-67ad-4ce6-90c4-7948c74b54eb.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 225799,
+        "cache_read": 13368463,
+        "input": 262,
+        "output": 77404
+      }
+    },
+    "cache_creation": 225799,
+    "cache_read": 13368463,
+    "input": 262,
+    "last_ts": "2026-11-28T19:25:43.670Z",
+    "marked_at": null,
+    "output": 77404,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 129
+  },
   "0a56b14a-2c1d-4332-b85f-272e558d258d.jsonl": {
     "by_model": {
       "claude-opus-5-5": {
@@ -386,6 +406,26 @@
     "quota_last": null,
     "schema": 2,
     "turns": 406
+  },
+  "0eec0f9b-89db-44c4-92d6-f51e5bc05adc.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 1961944,
+        "cache_read": 149608338,
+        "input": 1332,
+        "output": 646249
+      }
+    },
+    "cache_creation": 1961944,
+    "cache_read": 149608338,
+    "input": 1332,
+    "last_ts": "2026-11-26T10:03:33.150Z",
+    "marked_at": null,
+    "output": 646249,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 641
   },
   "0f01188c-48a5-48fb-a72c-6ccf73ca45c3.jsonl": {
     "by_model": {
@@ -1219,6 +1259,52 @@
     "cache_read": 25032956,
     "input": 354,
     "output": 247227,
+    "turns": 193
+  },
+  "2c8d73d3-fef3-43f8-ac4f-8a2120318469.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 905641,
+        "cache_read": 32037423,
+        "input": 584,
+        "output": 243359
+      },
+      "claude-sonnet-5-5": {
+        "cache_creation": 444549,
+        "cache_read": 8277010,
+        "input": 172,
+        "output": 62194
+      }
+    },
+    "cache_creation": 1350190,
+    "cache_read": 40314433,
+    "input": 756,
+    "last_ts": "2026-11-28T08:27:56.282Z",
+    "marked_at": null,
+    "output": 305553,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 364
+  },
+  "2cbc6654-7784-4df5-a216-7cd9473f1cf2.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 312440,
+        "cache_read": 25584398,
+        "input": 394,
+        "output": 102816
+      }
+    },
+    "cache_creation": 312440,
+    "cache_read": 25584398,
+    "input": 394,
+    "last_ts": "2026-11-28T10:30:34.293Z",
+    "marked_at": null,
+    "output": 102816,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
     "turns": 193
   },
   "2d817648-56e3-4321-bd20-98e226e9cb08.jsonl": {
@@ -2568,6 +2654,32 @@
     "quota_last": null,
     "schema": 2,
     "turns": 242
+  },
+  "804028f9-8339-4283-8909-d713d3912e43.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 907605,
+        "cache_read": 33895056,
+        "input": 594,
+        "output": 228092
+      },
+      "claude-sonnet-5-5": {
+        "cache_creation": 240496,
+        "cache_read": 2514283,
+        "input": 100,
+        "output": 26646
+      }
+    },
+    "cache_creation": 1148101,
+    "cache_read": 36409339,
+    "input": 694,
+    "last_ts": "2026-11-28T17:55:07.102Z",
+    "marked_at": null,
+    "output": 254738,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 334
   },
   "80551ef8-8a6c-4967-8c59-25603eacd232.jsonl": {
     "by_model": {

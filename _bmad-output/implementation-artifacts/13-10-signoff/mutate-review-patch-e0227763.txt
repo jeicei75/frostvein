@@ -1,0 +1,38 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 43 an arrival eats on his way in (review D1) ===
+thread 'tests::a_hungry_arrival_walks_in_before_he_eats' (66372) panicked at crates/sim-core/src/lib.rs:10986:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 134 filtered out; finished in 0.09s
+
+=== 44 a bush marked mid-walk is still eaten (review, AC 3) ===
+thread 'a_bush_marked_while_its_eater_walks_to_it_is_not_eaten' (67197) panicked at crates/sim-core/tests/scenario.rs:6593:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 116 filtered out; finished in 0.01s
+
+=== 45 a meal on a hunger-off world loads (review, AC 6) ===
+thread 'a_meal_on_a_world_with_hunger_off_save_is_logged_and_the_daemon_keeps_ticking' (68633) panicked at crates/simd/tests/serve.rs:271:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 107 filtered out; finished in 2.65s
+
+=== 46 hungry is renamed on the wire (review, AC 7) ===
+thread 'tests::a_dwarfs_needs_are_literal_on_the_wire' (68969) panicked at crates/protocol/src/lib.rs:535:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+=== 47 miserable is renamed on the wire (review, AC 7) ===
+thread 'tests::a_dwarfs_needs_are_literal_on_the_wire' (69226) panicked at crates/protocol/src/lib.rs:535:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.00s
+
+=== 48 the counts come before a refusal (review D2) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (70118) panicked at crates/tui/src/view.rs:1512:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.00s
+
+================ MUTATION RESULTS ================
+43 an arrival eats on his way in (review D1)                 KILLED
+44 a bush marked mid-walk is still eaten (review, AC 3)      KILLED
+45 a meal on a hunger-off world loads (review, AC 6)         KILLED
+46 hungry is renamed on the wire (review, AC 7)              KILLED
+47 miserable is renamed on the wire (review, AC 7)           KILLED
+48 the counts come before a refusal (review D2)              KILLED
+
+All mutations killed.
+exit 0

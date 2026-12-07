@@ -129,11 +129,23 @@ pub enum Profession {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DwarfJob {
-    Dig { target: [i32; 3] },
-    Channel { target: [i32; 3] },
-    Cut { target: [i32; 3] },
-    Forage { target: [i32; 3] },
+    Dig {
+        target: [i32; 3],
+    },
+    Channel {
+        target: [i32; 3],
+    },
+    Cut {
+        target: [i32; 3],
+    },
+    Forage {
+        target: [i32; 3],
+    },
     Haul,
+    /// 13.10: a meal: `target` is the berries item's cell or the bush's cell.
+    Eat {
+        target: [i32; 3],
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -255,6 +267,13 @@ pub struct Entity {
     pub job: Option<DwarfJob>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carrying: Option<u32>,
+    /// 13.10: a dwarf's need, read by the sim: hungry from `EAT_AT`, miserable from `MISERABLE_AT`.
+    /// Every dwarf carries `Some` on a hunger-on world; a hunger-off world's dwarves, a torch and the
+    /// campfire carry neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hungry: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub miserable: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -508,6 +527,15 @@ mod tests {
         );
     }
 
+    /// 13.10: a dwarf's needs are named `hungry` and `miserable` on the wire.
+    #[test]
+    fn a_dwarfs_needs_are_literal_on_the_wire() {
+        let wire = r#"{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"idle","light":null,"hungry":true,"miserable":false}"#;
+        let entity: Entity = serde_json::from_str(wire).unwrap();
+        assert_eq!((entity.hungry, entity.miserable), (Some(true), Some(false)));
+        assert_eq!(serde_json::to_string(&entity).unwrap(), wire);
+    }
+
     #[test]
     fn a_working_dwarf_round_trips_each_job_and_the_stone_he_carries() {
         let head = r#"{"id":7,"kind":"dwarf","pos":[4,5,6],"state":"work","light":null,"identity":{"name":"durin","epithet":"ironhand","colour":"red"},"profession":"miner""#;
@@ -559,6 +587,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             }]
         );
         assert_eq!(
@@ -636,6 +666,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             }]
         );
         assert_eq!(

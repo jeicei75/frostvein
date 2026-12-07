@@ -1640,6 +1640,7 @@ fn two_carriers_racing_for_the_last_tile_do_not_leave_a_permanent_stack() {
             clearing: None,
             squeeze: None,
             arriving: None,
+            hunger: 0,
         },
         SavedDwarf {
             id: 1,
@@ -1660,6 +1661,7 @@ fn two_carriers_racing_for_the_last_tile_do_not_leave_a_permanent_stack() {
             clearing: None,
             squeeze: None,
             arriving: None,
+            hunger: 0,
         },
     ];
     save.items = vec![
@@ -4642,6 +4644,7 @@ fn a_miner_caged_by_one_stone_carries_it_out_and_cuts() {
         clearing: None,
         squeeze: None,
         arriving: None,
+        hunger: 0,
     }];
     save.items = vec![(1, exit, ItemKind::Stone, 1)];
     save.next_id = 2;
@@ -6405,4 +6408,852 @@ fn a_channel_through_a_bush_removes_it() {
     });
     assert!(forage_jobs(&world).iter().all(|job| job.target != plant));
     assert!(!forage_marks(&world).contains(&plant));
+}
+
+// ---- 13.10: hungry and miserable ----
+
+/// The world as a save, edited, and loaded again: how a test reaches a hungry state without
+/// stepping 12,000 ticks.
+fn edited(world: World, edit: impl FnOnce(&mut sim_core::SaveState)) -> World {
+    let mut save = world.to_save();
+    edit(&mut save);
+    World::from_save(save)
+}
+
+/// Every dwarf's hunger set by `hunger(id)`.
+fn with_hungers(world: World, hunger: impl Fn(u32) -> u32) -> World {
+    edited(world, |save| {
+        for dwarf in &mut save.dwarves {
+            dwarf.hunger = hunger(dwarf.id);
+        }
+    })
+}
+
+/// A stored berries item of `count` on `cell` (a free pile cell), and its id.
+fn add_berries(world: World, cell: Pos, count: u32) -> (World, u32) {
+    let mut id = 0;
+    let world = edited(world, |save| {
+        id = save.next_id;
+        save.items.push((id, cell, ItemKind::Berries, count));
+        save.next_id += 1;
+    });
+    (world, id)
+}
+
+fn hunger_of(world: &World, dwarf: Id) -> u32 {
+    world
+        .hunger()
+        .into_iter()
+        .find_map(|(id, hunger)| (id == dwarf).then_some(hunger))
+        .expect("the dwarf exists")
+}
+
+fn is_meal(kind: JobKind) -> bool {
+    matches!(kind, JobKind::Eat { .. } | JobKind::EatPlant)
+}
+
+fn count_of(world: &World, item: u32) -> Option<u32> {
+    world
+        .item_counts()
+        .into_iter()
+        .find_map(|(id, count)| (id.0 == item).then_some(count))
+}
+
+/// A miner of `backlog_world` holding a dig and carrying nothing, in a world with hunger on where
+/// nobody is hungry yet and no plant grows, so the only food is what a test puts on the pile.
+fn digging_miner() -> (World, BTreeSet<Pos>, Id, Job) {
+    let (world, zones) = backlog_world();
+    let mut world = with_hungers(world.with_hunger(), |_| 0);
+    world = edited(world, |save| save.plants.clear());
+    for _ in 0..3000 {
+        world.step();
+        let carrying: BTreeMap<Id, Option<u32>> = world.carrying().into_iter().collect();
+        if let Some((miner, job)) = world.claims().into_iter().find_map(|(id, job)| {
+            let job = world.jobs().into_iter().find(|j| Some(j.id) == job)?;
+            (job.kind == JobKind::Dig && carrying[&id].is_none()).then_some((id, job))
+        }) {
+            return (world, zones, miner, job);
+        }
+    }
+    panic!("no miner took a dig");
+}
+
+/// A free pile cell of `backlog_world`'s pile: no item on it.
+fn free_pile_cell(world: &World, zones: &BTreeSet<Pos>) -> Pos {
+    let taken: BTreeSet<Pos> = world.items().into_iter().map(|(_, pos)| pos).collect();
+    *zones
+        .iter()
+        .find(|cell| !taken.contains(cell))
+        .expect("a free pile cell")
+}
+
+/// AC 1: at `EAT_AT` a dwarf with empty hands lets go of his trade job, which stays queued and is
+/// done later, walks to the stored berries, eats one, and his hunger is 0.
+#[test]
+fn a_hungry_miner_leaves_his_dig_eats_a_stored_berry_and_the_dig_is_done_later() {
+    let (world, zones, miner, dig) = digging_miner();
+    let cell = free_pile_cell(&world, &zones);
+    let (world, item) = add_berries(world, cell, 2);
+    let mut world = with_hungers(world, |id| {
+        if id == miner.0 {
+            sim_core::EAT_AT - 1
+        } else {
+            0
+        }
+    });
+    step_until(&mut world, 25, "the hungry miner takes a meal", |w| {
+        holds(w, miner, is_meal).is_some()
+    });
+    let meal = holds(&world, miner, is_meal).expect("a meal");
+    assert_eq!(
+        meal.kind,
+        JobKind::Eat { item },
+        "stored berries, not a bush"
+    );
+    assert!(
+        world.jobs().iter().any(|job| job.id == dig.id),
+        "the dig he let go of stays queued"
+    );
+    step_until(&mut world, 600, "the miner eats", |w| {
+        hunger_of(w, miner) == 0
+    });
+    assert_eq!(count_of(&world, item), Some(1), "one berry eaten");
+    assert!(holds(&world, miner, is_meal).is_none());
+    step_until(&mut world, 5000, "someone digs the released mark", |w| {
+        w.jobs().iter().all(|job| job.id != dig.id)
+    });
+}
+
+/// AC 1, 3 (Wolf, Task 0 Q4/Q7): with no stored food a hungry dwarf eats the nearest ripe bush no
+/// job or mark names, and the bush regrows. A bush the player marked is never eaten, even on the
+/// tick the mark lands, before its forage job exists.
+#[test]
+fn with_no_stored_food_a_hungry_dwarf_eats_an_unmarked_bush_and_never_a_marked_one() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let mut world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    let at = dwarf_pos(&world, eater);
+    let mut plants: Vec<Pos> = world.plants().into_iter().map(|(pos, _)| pos).collect();
+    plants.sort_by_key(|pos| (distance(*pos, at), *pos));
+    let marked = plants[0];
+    // The eater's next look is the next tick, which runs before the mark has its job.
+    while !(world.tick() + 1 + u64::from(eater.0)).is_multiple_of(20) {
+        world.step();
+    }
+    assert_eq!(mark_forage(&mut world, marked), None);
+    let ripe_before = world.plants().iter().filter(|(_, ripe)| *ripe).count();
+    // On that very look he passes the marked bush and takes another: offered the marked one, he
+    // would lose it to `retire_meals` the same tick and hold nothing until his next look.
+    world.step();
+    assert!(
+        holds(&world, eater, |kind| kind == JobKind::EatPlant)
+            .is_some_and(|job| job.target != marked),
+        "his look on the tick the mark lands finds another bush"
+    );
+    step_until(&mut world, 1500, "the eater eats", |w| {
+        assert!(
+            holds(w, eater, |kind| kind == JobKind::EatPlant)
+                .is_none_or(|job| job.target != marked),
+            "the marked bush is never his meal"
+        );
+        hunger_of(w, eater) == 0
+    });
+    assert_eq!(
+        ripe(&world, marked),
+        Some(true),
+        "the marked bush stands ripe"
+    );
+    assert_eq!(forage_marks(&world), vec![marked], "and keeps its mark");
+    assert_eq!(
+        world.plants().iter().filter(|(_, ripe)| *ripe).count(),
+        ripe_before - 1,
+        "one bush eaten, now regrowing"
+    );
+}
+
+/// AC 3, 13.10 review: a bush marked AFTER a dwarf set out to eat it is not eaten either. The
+/// fixture is the world the old code got wrong: the eater already holds his `EatPlant` on the
+/// bush when the mark lands. He lets go at the mark and eats another bush.
+#[test]
+fn a_bush_marked_while_its_eater_walks_to_it_is_not_eaten() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let mut world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    step_until(&mut world, 40, "the eater sets out for a bush", |w| {
+        holds(w, eater, |kind| kind == JobKind::EatPlant).is_some()
+    });
+    let marked = holds(&world, eater, |kind| kind == JobKind::EatPlant)
+        .expect("a bush meal")
+        .target;
+    assert_eq!(
+        mark_forage(&mut world, marked),
+        None,
+        "the mark is accepted"
+    );
+    assert!(
+        holds(&world, eater, |kind| kind == JobKind::EatPlant).is_none(),
+        "the mark ends his meal at once"
+    );
+    step_until(&mut world, 1500, "the eater eats elsewhere", |w| {
+        assert!(
+            holds(w, eater, |kind| kind == JobKind::EatPlant)
+                .is_none_or(|job| job.target != marked),
+            "the marked bush is never his meal again"
+        );
+        hunger_of(w, eater) == 0
+    });
+    assert_eq!(
+        ripe(&world, marked),
+        Some(true),
+        "the marked bush stands ripe"
+    );
+    assert_eq!(forage_marks(&world), vec![marked], "and keeps its mark");
+}
+
+/// AC 3, 13.10 review round 2: a save loaded at a bush meal's last work tick, its bush marked, does
+/// not eat the marked bush. The fixture is the state a save from before the mid-meal-mark fix (or a
+/// hand edit) holds: the `EatPlant` still stands on a marked bush, so only the completion can refuse
+/// it. The same save unmarked eats on the first tick (the positive control).
+#[test]
+fn a_save_loaded_at_a_marked_bush_meals_last_work_tick_does_not_eat_the_bush() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let mut world = with_hungers(world, |id| if id == eater.0 { sim_core::EAT_AT } else { 0 });
+    let working = |w: &World| {
+        let progress = w
+            .to_save()
+            .dwarves
+            .into_iter()
+            .find(|dwarf| dwarf.id == eater.0)
+            .expect("the eater")
+            .work_progress;
+        holds(w, eater, |kind| kind == JobKind::EatPlant).is_some() && progress > 0
+    };
+    step_until(&mut world, 1500, "the eater eats at a bush", working);
+    let bush = holds(&world, eater, |kind| kind == JobKind::EatPlant)
+        .expect("a bush meal")
+        .target;
+    let mut save = world.to_save();
+    save.dwarves
+        .iter_mut()
+        .find(|dwarf| dwarf.id == eater.0)
+        .expect("the eater")
+        .work_progress = sim_core::EAT_WORK_TICKS;
+
+    let mut unmarked = World::from_save(save.clone());
+    unmarked.step();
+    assert_eq!(
+        hunger_of(&unmarked, eater),
+        0,
+        "unmarked, the meal completes"
+    );
+    assert_eq!(ripe(&unmarked, bush), Some(false), "and the bush regrows");
+
+    save.designations.push((bush, DesignationKind::Forage));
+    let mut marked = World::from_save(save);
+    marked.step();
+    assert!(
+        hunger_of(&marked, eater) > 0,
+        "marked, the meal does not feed him"
+    );
+    assert_eq!(
+        ripe(&marked, bush),
+        Some(true),
+        "the marked bush stands ripe"
+    );
+    assert_eq!(forage_marks(&marked), vec![bush], "and keeps its mark");
+}
+
+/// AC 1: a carrier is not interrupted until his hands are empty: a forager carrying his load
+/// delivers it first, then eats it, and the eaten-out load is gone.
+#[test]
+fn a_hungry_forager_delivers_his_load_before_he_eats_and_the_eaten_load_is_gone() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let hauler = solo_hauler(&mut world);
+    let zones = place_pile(&mut world);
+    let bush = plant_cluster(&world, 1, 0)[0];
+    assert_eq!(mark_forage(&mut world, bush), None);
+    let mut world = with_hungers(world.with_hunger(), |_| 0);
+    step_until(&mut world, 3000, "the hauler picks the bush", |w| {
+        carried_count(w, hauler).is_some()
+    });
+    let mut world = with_hungers(
+        world,
+        |id| {
+            if id == hauler.0 { sim_core::EAT_AT } else { 0 }
+        },
+    );
+    step_until(&mut world, 3000, "the load reaches the pile", |w| {
+        if carried_count(w, hauler).is_some() {
+            assert!(
+                holds(w, hauler, is_meal).is_none(),
+                "no meal while he carries"
+            );
+        }
+        loads_on_pile(w) == vec![1]
+    });
+    let load = world
+        .items()
+        .into_iter()
+        .find(|(_, pos)| zones.contains(pos))
+        .expect("the load on the pile")
+        .0;
+    step_until(&mut world, 600, "the hauler eats his load", |w| {
+        hunger_of(w, hauler) == 0
+    });
+    assert!(
+        world.items().iter().all(|(id, _)| *id != load),
+        "a load eaten to 0 is gone"
+    );
+    assert_eq!(world.stored_berries_count(), 0);
+}
+
+/// AC 3: a miserable miner lets go of his dig (hands empty) and claims nothing while no food can
+/// be had; the dig stays queued for the others.
+#[test]
+fn a_miserable_miner_lets_go_of_his_dig_and_claims_no_trade_job() {
+    let (world, _, miner, dig) = digging_miner();
+    let mut world = with_hungers(world, |id| {
+        if id == miner.0 {
+            sim_core::MISERABLE_AT
+        } else {
+            0
+        }
+    });
+    world.step();
+    assert_eq!(holds(&world, miner, |_| true), None, "he let go at once");
+    assert!(
+        world.jobs().iter().any(|job| job.id == dig.id),
+        "the dig stays queued"
+    );
+    for _ in 0..500 {
+        world.step();
+        assert_eq!(holds(&world, miner, |_| true), None, "claims nothing");
+        assert!(world.miserable().contains(&(miner, true)));
+    }
+}
+
+/// A world with hunger on where nobody is hungry, nobody forages or hauls by trade (all miners)
+/// and no stockpile exists; its first dwarf, and the plants nearest him first.
+fn miners_with_bushes() -> (World, Id, Vec<Pos>) {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let world = with_hungers(world, |_| 0);
+    let at = dwarf_pos(&world, dwarves[0]);
+    let mut plants: Vec<Pos> = world.plants().into_iter().map(|(pos, _)| pos).collect();
+    plants.sort_by_key(|pos| (distance(*pos, at), *pos));
+    (world, dwarves[0], plants)
+}
+
+/// Seat amendment AC 13 (Wolf, 2026-12-06: "dwarves just move around recklessly"): a miserable
+/// dwarf with no job and no food in reach stands on his cell, while a fed one beside him wanders.
+#[test]
+fn a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders() {
+    let (world, sad, _) = miners_with_bushes();
+    let world = edited(world, |save| save.plants.clear());
+    let mut world = with_hungers(world, |id| {
+        if id == sad.0 {
+            sim_core::MISERABLE_AT
+        } else {
+            0
+        }
+    });
+    let start: BTreeMap<Id, Pos> = world
+        .dwarves()
+        .into_iter()
+        .map(|(id, pos, ..)| (id, pos))
+        .collect();
+    let mut moved = BTreeSet::new();
+    for _ in 0..600 {
+        world.step();
+        for (id, pos, ..) in world.dwarves() {
+            if pos != start[&id] {
+                moved.insert(id);
+            }
+        }
+    }
+    assert!(
+        !moved.contains(&sad),
+        "the miserable dwarf never left his cell"
+    );
+    assert_eq!(moved.len(), start.len() - 1, "every fed dwarf wandered");
+}
+
+/// Seat amendment AC 14: with every ripe bush in reach marked and nobody to forage, a hungry
+/// dwarf leaves the marks alone (AC 3), and once miserable he eats a marked bush, spending its
+/// mark and its forage job.
+#[test]
+fn a_miserable_dwarf_eats_a_marked_bush_and_spends_its_mark() {
+    let (mut world, eater, plants) = miners_with_bushes();
+    for pos in &plants {
+        assert_eq!(mark_forage(&mut world, *pos), None);
+    }
+    let marks = forage_marks(&world).len();
+    assert_eq!(marks, plants.len(), "every bush is marked");
+    let mut world = with_hungers(world, |id| {
+        if id == eater.0 {
+            sim_core::MISERABLE_AT - 100
+        } else {
+            0
+        }
+    });
+    for _ in 0..99 {
+        world.step();
+        assert_eq!(
+            holds(&world, eater, is_meal),
+            None,
+            "hungry, not miserable: no meal"
+        );
+    }
+    step_until(
+        &mut world,
+        25,
+        "the miserable dwarf takes a marked bush",
+        |w| holds(w, eater, is_meal).is_some(),
+    );
+    let meal = holds(&world, eater, is_meal).expect("a meal");
+    assert_eq!(meal.kind, JobKind::EatPlant);
+    assert_eq!(meal.target, plants[0], "the nearest marked bush");
+    assert!(
+        !forage_marks(&world).contains(&meal.target),
+        "its mark is spent"
+    );
+    assert!(
+        forage_jobs(&world)
+            .iter()
+            .all(|job| job.target != meal.target),
+        "and its forage job"
+    );
+    step_until(&mut world, 1500, "he eats", |w| hunger_of(w, eater) == 0);
+    assert_eq!(ripe(&world, meal.target), Some(false), "the bush regrows");
+    assert_eq!(
+        forage_marks(&world).len(),
+        marks - 1,
+        "every other mark stands"
+    );
+}
+
+/// Seat amendment AC 14: berries lying loose (no stockpile) are no meal for a hungry dwarf, and a
+/// miserable one eats them where they lie. No haul job is made for the item while he eats.
+#[test]
+fn a_miserable_dwarf_eats_loose_berries_and_a_hungry_one_does_not() {
+    let (world, eater, _) = miners_with_bushes();
+    let world = edited(world, |save| save.plants.clear());
+    let at = dwarf_pos(&world, eater);
+    let cell = Pos { x: at.x + 2, ..at };
+    let (world, item) = add_berries(world, cell, 2);
+    let mut world = with_hungers(world, |id| {
+        if id == eater.0 {
+            sim_core::MISERABLE_AT - 100
+        } else {
+            0
+        }
+    });
+    for _ in 0..99 {
+        world.step();
+        assert_eq!(
+            holds(&world, eater, is_meal),
+            None,
+            "hungry, not miserable: no meal"
+        );
+    }
+    step_until(
+        &mut world,
+        25,
+        "the miserable dwarf takes the loose berries",
+        |w| holds(w, eater, is_meal).is_some(),
+    );
+    assert_eq!(
+        holds(&world, eater, is_meal).map(|job| job.kind),
+        Some(JobKind::Eat { item })
+    );
+    step_until(&mut world, 600, "he eats", |w| {
+        assert!(
+            w.jobs()
+                .iter()
+                .all(|job| job.kind != JobKind::Haul { item }),
+            "an eaten item is not hauled"
+        );
+        hunger_of(w, eater) == 0
+    });
+    assert_eq!(count_of(&world, item), Some(1), "one berry eaten");
+}
+
+/// Seat amendment AC 14: a loose berries item under an unclaimed haul job is still a miserable
+/// dwarf's meal, and the haul job is spent, so his last berry leaves no haul of a missing item.
+#[test]
+fn a_miserable_dwarfs_loose_meal_spends_the_items_unclaimed_haul_job() {
+    let (world, zones) = backlog_world();
+    let world = edited(world.with_hunger(), |save| save.plants.clear());
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    let mut world = world;
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let eater = dwarves[0];
+    let at = dwarf_pos(&world, eater);
+    let cell = [1, -1, 2, -2]
+        .into_iter()
+        .map(|dx| Pos { x: at.x + dx, ..at })
+        .find(|cell| !zones.contains(cell) && world.items().iter().all(|(_, pos)| pos != cell))
+        .expect("a free cell off the pile beside the eater");
+    let (world, item) = add_berries(world, cell, 1);
+    let mut world = with_hungers(world, |_| 0);
+    step_until(&mut world, 5, "the loose berries get a haul job", |w| {
+        w.jobs()
+            .iter()
+            .any(|job| job.kind == JobKind::Haul { item })
+    });
+    let mut world = with_hungers(world, |id| {
+        if id == eater.0 {
+            sim_core::MISERABLE_AT
+        } else {
+            0
+        }
+    });
+    step_until(
+        &mut world,
+        25,
+        "the miserable dwarf takes the loose berries",
+        |w| holds(w, eater, is_meal).is_some(),
+    );
+    assert!(
+        world
+            .jobs()
+            .iter()
+            .all(|job| job.kind != JobKind::Haul { item }),
+        "the haul job is spent"
+    );
+    step_until(&mut world, 600, "he eats", |w| {
+        assert!(
+            w.jobs()
+                .iter()
+                .all(|job| job.kind != JobKind::Haul { item }),
+            "no new haul job while he eats, though a pile stands"
+        );
+        hunger_of(w, eater) == 0
+    });
+    assert_eq!(count_of(&world, item), None, "the last berry is gone");
+    for _ in 0..50 {
+        world.step();
+        assert!(
+            world
+                .jobs()
+                .iter()
+                .all(|job| job.kind != JobKind::Haul { item })
+        );
+    }
+}
+
+/// Seat amendment AC 14: food a dwarf is already fetching is left alone. The only food is a
+/// marked bush whose forage job the hauler holds, then the loose berries whose haul he holds; a
+/// miserable miner takes neither while the job is held, across at least one of his look ticks.
+#[test]
+fn a_miserable_dwarf_leaves_a_held_forage_job_and_a_held_haul_alone() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let hauler = solo_hauler(&mut world);
+    let eater = world
+        .dwarves()
+        .into_iter()
+        .map(|(id, ..)| id)
+        .find(|id| *id != hauler)
+        .expect("a miner");
+    let at = dwarf_pos(&world, hauler);
+    let mut plants: Vec<Pos> = world.plants().into_iter().map(|(pos, _)| pos).collect();
+    plants.sort_by_key(|pos| (distance(*pos, at), *pos));
+    // Far enough that the walk there spans a look tick (one look per 20 ticks).
+    let far = *plants
+        .iter()
+        .find(|pos| distance(**pos, at) >= 12)
+        .expect("a bush a walk away");
+    let fed = |world: World| with_hungers(world, |_| 0);
+    let sad = |world: World| {
+        with_hungers(world, |id| {
+            if id == eater.0 {
+                sim_core::MISERABLE_AT
+            } else {
+                0
+            }
+        })
+    };
+    let watch = |world: &mut World, held: &dyn Fn(JobKind) -> bool, what: &str| {
+        let mut looks = 0;
+        while holds(world, hauler, held).is_some()
+            && world.carrying().iter().all(|(_, c)| c.is_none())
+        {
+            assert_eq!(holds(world, eater, is_meal), None, "{what}");
+            if (world.tick() + u64::from(eater.0)).is_multiple_of(20) {
+                looks += 1;
+            }
+            world.step();
+        }
+        assert!(looks >= 1, "{what}: the window held no look tick");
+        assert_eq!(holds(world, eater, is_meal), None, "{what}, to the end");
+    };
+
+    // The marked bush the hauler walks to.
+    let bush_world = edited(fed(world), |save| {
+        save.plants.retain(|plant| plant.0 == far)
+    });
+    let mut bush_world = bush_world;
+    assert_eq!(mark_forage(&mut bush_world, far), None);
+    step_until(&mut bush_world, 200, "the hauler takes the forage", |w| {
+        holds(w, hauler, |kind| kind == JobKind::Forage).is_some()
+    });
+    let mut bush_world = sad(bush_world);
+    watch(
+        &mut bush_world,
+        &|kind| kind == JobKind::Forage,
+        "a bush the hauler is walking to is not the miner's meal",
+    );
+
+    // The loose berries the hauler walks to.
+    let mut pile_world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    assert_eq!(solo_hauler(&mut pile_world), hauler);
+    place_pile(&mut pile_world);
+    let pile_world = edited(fed(pile_world), |save| save.plants.clear());
+    let (mut pile_world, item) = add_berries(pile_world, far, 2);
+    step_until(&mut pile_world, 200, "the hauler takes the haul", |w| {
+        holds(w, hauler, |kind| kind == JobKind::Haul { item }).is_some()
+    });
+    let mut pile_world = sad(pile_world);
+    watch(
+        &mut pile_world,
+        &|kind| kind == JobKind::Haul { item },
+        "berries the hauler is walking to are not the miner's meal",
+    );
+}
+
+/// AC 4 (FR65, success criterion 3): a crew with no food anywhere goes miserable and stops work
+/// for 5,000 ticks without panicking or losing anyone. Food put back on the pile clears every
+/// dwarf's misery within `RECOVERY_BOUND` ticks.
+#[test]
+fn a_crew_with_no_food_goes_miserable_and_recovers_when_berries_are_stored() {
+    let (world, zones) = backlog_world();
+    let world = edited(world.with_hunger(), |save| save.plants.clear());
+    let mut world = with_hungers(world, |_| sim_core::MISERABLE_AT - 1);
+    let crew = world.dwarves().len();
+    world.step();
+    let jobs: BTreeMap<JobId, JobKind> = world.jobs().iter().map(|j| (j.id, j.kind)).collect();
+    assert_eq!(jobs.len(), 20, "the backlog's 20 digs are queued");
+    let start = world.tick();
+    for _ in 0..5_000 {
+        world.step();
+        assert!(world.miserable().iter().all(|(_, miserable)| *miserable));
+        assert!(
+            world.claims().iter().all(|(_, job)| job.is_none()),
+            "no miserable dwarf holds a trade job"
+        );
+    }
+    assert_eq!(world.dwarves().len(), crew);
+    assert_eq!(world.tick(), start + 5_000);
+    assert_eq!(
+        world
+            .jobs()
+            .iter()
+            .map(|j| (j.id, j.kind))
+            .collect::<BTreeMap<_, _>>(),
+        jobs,
+        "every mark still queued"
+    );
+
+    let cells: Vec<Pos> = zones.iter().copied().collect();
+    let (world, _) = add_berries(world, cells[0], 3);
+    let (mut world, _) = add_berries(world, cells[1], 3);
+    let back = world.tick();
+    step_until(&mut world, RECOVERY_BOUND, "every dwarf recovers", |w| {
+        w.miserable().iter().all(|(_, miserable)| !*miserable)
+    });
+    println!("recovered in {} ticks", world.tick() - back);
+    assert_eq!(world.stored_berries_count(), 6 - crew);
+}
+
+/// AC 4: measured at 13.10 dev (280 ticks: six berries on two pile cells, five eaters taking
+/// turns, one meal per item at a time), plus a margin.
+const RECOVERY_BOUND: u32 = 600;
+
+/// AC 5 (AD-12's one market): an Eat job nobody holds is gone the next tick, and nobody claims it.
+#[test]
+fn an_eat_job_nobody_holds_is_retired_on_the_next_tick() {
+    let (world, zones) = backlog_world();
+    let cell = free_pile_cell(&world, &zones);
+    let (world, item) = add_berries(world.with_hunger(), cell, 1);
+    let mut world = with_hungers(world, |_| 0);
+    let mut orphan = JobId(0);
+    world = edited(world, |save| {
+        orphan = JobId(save.next_job_id);
+        save.jobs.push(Job {
+            id: orphan,
+            kind: JobKind::Eat { item },
+            target: cell,
+            created_tick: save.tick,
+            retry_after: 0,
+        });
+        save.next_job_id += 1;
+    });
+    assert!(world.jobs().iter().any(|job| job.id == orphan));
+    world.step();
+    assert!(world.jobs().iter().all(|job| job.id != orphan));
+    assert!(world.claims().iter().all(|(_, job)| *job != Some(orphan)));
+}
+
+/// AC 5: a trade change never takes a dwarf off his meal.
+#[test]
+fn a_trade_change_keeps_the_meal() {
+    let (world, zones, miner, _) = digging_miner();
+    let cell = free_pile_cell(&world, &zones);
+    let (world, item) = add_berries(world, cell, 1);
+    let mut world = with_hungers(world, |id| if id == miner.0 { sim_core::EAT_AT } else { 0 });
+    step_until(&mut world, 25, "the miner takes a meal", |w| {
+        holds(w, miner, is_meal).is_some()
+    });
+    let meal = holds(&world, miner, is_meal).expect("a meal");
+    assert_eq!(meal.kind, JobKind::Eat { item });
+    set_profession(&mut world, miner, Profession::Woodcutter);
+    assert_eq!(holds(&world, miner, is_meal), Some(meal));
+}
+
+/// AC 5: two hungry dwarves and one berry. One eats it; the other never walks on to a vanished
+/// item and eats a bush instead. No meal ever changes hands.
+#[test]
+fn two_hungry_dwarves_and_one_berry_one_eats_it_and_the_other_finds_a_bush() {
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    for id in &dwarves {
+        set_profession(&mut world, *id, Profession::Miner);
+    }
+    let zones = place_pile(&mut world);
+    let cell = *zones.iter().next().expect("a pile cell");
+    let (world, item) = add_berries(world, cell, 1);
+    let (a, b) = (dwarves[0], dwarves[1]);
+    let mut world = with_hungers(world, |id| {
+        if id == a.0 || id == b.0 {
+            sim_core::EAT_AT
+        } else {
+            0
+        }
+    });
+    let mut holder: BTreeMap<JobId, Id> = BTreeMap::new();
+    let mut ate_berries = BTreeSet::new();
+    let mut fed = BTreeSet::new();
+    step_until(&mut world, 2000, "both eat", |w| {
+        let items: BTreeSet<u32> = w.items().into_iter().map(|(id, _)| id.0).collect();
+        for (dwarf, job) in w.claims() {
+            let Some(job) = w.jobs().into_iter().find(|j| Some(j.id) == job) else {
+                continue;
+            };
+            if let JobKind::Eat { item: food } = job.kind {
+                assert!(items.contains(&food), "no meal of a vanished item");
+                ate_berries.insert(dwarf);
+            }
+            if is_meal(job.kind) {
+                assert_eq!(
+                    *holder.entry(job.id).or_insert(dwarf),
+                    dwarf,
+                    "a meal is personal"
+                );
+            }
+        }
+        for dwarf in [a, b] {
+            if hunger_of(w, dwarf) == 0 {
+                fed.insert(dwarf);
+            }
+        }
+        fed.len() == 2
+    });
+    assert_eq!(ate_berries.len(), 1, "one of them ate the berry");
+    assert!(world.items().iter().all(|(id, _)| id.0 != item));
+}
+
+/// 13.10: berries a removed stockpile leaves are no meal: the eater walking to them lets go at
+/// once, so a save taken right after the command holds no meal of them.
+#[test]
+fn removing_the_pile_ends_a_meal_of_its_berries_at_once() {
+    let (world, zones, miner, _) = digging_miner();
+    let cell = free_pile_cell(&world, &zones);
+    let (world, item) = add_berries(world, cell, 2);
+    let mut world = with_hungers(world, |id| if id == miner.0 { sim_core::EAT_AT } else { 0 });
+    step_until(&mut world, 25, "the miner takes a meal", |w| {
+        holds(w, miner, is_meal).is_some()
+    });
+    let first = *zones.iter().next().unwrap();
+    let last = *zones.iter().last().unwrap();
+    assert_eq!(
+        world.apply_command(SimCommand::RemoveStockpile {
+            rect: rect(first, last),
+        }),
+        None
+    );
+    assert!(
+        world
+            .jobs()
+            .iter()
+            .all(|job| job.kind != JobKind::Eat { item }),
+        "the meal ended with the pile"
+    );
+    assert_eq!(holds(&world, miner, |_| true), None);
+}
+
+/// AC 5: one ripe bush and two hungry dwarves, no stored food. The first to look takes the bush;
+/// the second is never offered a bush another meal names, so he holds no job the sim does not
+/// have and keeps waiting while the bush regrows.
+#[test]
+fn one_ripe_bush_feeds_one_of_two_hungry_dwarves_and_the_other_waits() {
+    let world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).with_hunger();
+    let dwarves: Vec<Id> = world.dwarves().into_iter().map(|(id, ..)| id).collect();
+    let (a, b) = (dwarves[0], dwarves[1]);
+    let at = dwarf_pos(&world, a);
+    let mut plants: Vec<Pos> = world.plants().into_iter().map(|(pos, _)| pos).collect();
+    plants.sort_by_key(|pos| (distance(*pos, at), *pos));
+    let bush = plants[0];
+    let world = edited(world, |save| save.plants.retain(|(pos, _)| *pos == bush));
+    let mut world = with_hungers(world, |id| {
+        if id == a.0 || id == b.0 {
+            sim_core::EAT_AT
+        } else {
+            0
+        }
+    });
+    let mut fed = BTreeSet::new();
+    for _ in 0..400 {
+        world.step();
+        let jobs = world.jobs();
+        for (dwarf, held) in world.claims() {
+            if let Some(held) = held {
+                assert!(
+                    jobs.iter().any(|job| job.id == held),
+                    "dwarf {dwarf:?} holds job {held:?}, which the sim does not have"
+                );
+            }
+        }
+        assert!(
+            jobs.iter()
+                .filter(|job| job.kind == JobKind::EatPlant)
+                .count()
+                <= 1,
+            "one meal per bush"
+        );
+        for dwarf in [a, b] {
+            if hunger_of(&world, dwarf) == 0 {
+                fed.insert(dwarf);
+            }
+        }
+    }
+    assert_eq!(fed.len(), 1, "one ate the bush");
+    assert_eq!(ripe(&world, bush), Some(false), "and it regrows");
 }

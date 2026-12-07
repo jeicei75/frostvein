@@ -802,6 +802,7 @@ pub fn projection_systems(app: &mut App) {
                 crate::project::start_dwarf_walk,
                 crate::project::drive_dwarf_walk,
                 crate::project::nudge_dwarf_for_cut,
+                crate::project::slump_miserable_dwarf,
                 crate::project::apply_dwarf_tunics,
                 crate::project::sync_cut_tint_marks,
                 crate::project::apply_cut_tint,
@@ -818,7 +819,8 @@ pub fn projection_systems(app: &mut App) {
         .add_systems(Update, update_clock_readout.after(ProjectionSet))
         .add_systems(Update, update_name_readout.after(ProjectionSet))
         .add_systems(Update, update_goal_readout.after(ProjectionSet))
-        .add_systems(Update, report_trade_changes.after(ingest_messages));
+        .add_systems(Update, report_trade_changes.after(ingest_messages))
+        .add_systems(Update, report_misery_changes.after(ingest_messages));
     // The toggles resource is initialised HERE, beside the systems that READ it, not only in
     // `client_systems`. Registering a system in one app-builder while its resource is created in
     // another is the same defect this function's own doc comment describes: `crates/gui/tests/
@@ -1791,8 +1793,8 @@ pub struct Hud;
 #[derive(Component)]
 pub struct ClockReadout;
 
-/// The name slot. Nothing selected: the crew roster, one `Name  trade` line per dwarf in id order.
-/// A dwarf selected: his name, then his trade and the key that changes it. The text lives in
+/// The name slot. Nothing selected: the crew roster, one `Name  trade` line per dwarf in id order,
+/// with a mood face first on a world that reports needs. A dwarf selected: his name, then his trade and the key that changes it. The text lives in
 /// `TextSpan` children, one per colour; the root is empty.
 #[derive(Component)]
 pub struct NameReadout;
@@ -1876,6 +1878,44 @@ fn report_trade_changes(
     }
 }
 
+/// 13.10: the `gui dwarf {id} miserable on|off` lines for every dwarf whose wire misery differs
+/// from the last look, the trade lines' shape. `seen` is `None` until the first call, which
+/// records the snapshot and prints nothing.
+fn misery_change_lines(
+    seen: &mut Option<std::collections::BTreeMap<u32, bool>>,
+    mirror: &Mirror,
+) -> Vec<String> {
+    let now: std::collections::BTreeMap<u32, bool> = mirror
+        .entities()
+        .filter_map(|entity| Some((entity.id, entity.miserable?)))
+        .collect();
+    let lines = match seen.as_ref() {
+        None => Vec::new(),
+        Some(before) => now
+            .iter()
+            .filter(|(id, miserable)| before.get(id).is_some_and(|old| old != *miserable))
+            .map(|(id, miserable)| {
+                format!(
+                    "gui dwarf {id} miserable {}",
+                    if *miserable { "on" } else { "off" }
+                )
+            })
+            .collect(),
+    };
+    *seen = Some(now);
+    lines
+}
+
+/// NOTE: printed from the MIRROR, like the trade lines, so it reports only the daemon's word.
+fn report_misery_changes(
+    mirror: Res<MirrorResource>,
+    mut seen: Local<Option<std::collections::BTreeMap<u32, bool>>>,
+) {
+    for line in misery_change_lines(&mut seen, &mirror.0) {
+        eprintln!("{line}");
+    }
+}
+
 /// The coloured pieces of the name slot, read from the MIRROR: the trade shown is the one the
 /// daemon last reported, never the one a key asked for.
 fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Color)> {
@@ -1898,7 +1938,11 @@ fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Co
         match trade(entity) {
             Some(trade) => {
                 spans.push((format!("{name}\n"), color));
-                spans.push((format!("{trade}   T: change trade"), grey));
+                // 13.10 (Q5): the need after the trade.
+                let need = client_core::need_text(entity)
+                    .map(|need| format!(" {need}"))
+                    .unwrap_or_default();
+                spans.push((format!("{trade}{need}   T: change trade"), grey));
             }
             None => spans.push((name, color)),
         }
@@ -1922,7 +1966,25 @@ fn name_readout_spans(mirror: &Mirror, selected: Option<u32>) -> Vec<(String, Co
             )
         );
         let newline = if index + 1 < dwarves.len() { "\n" } else { "" };
-        spans.push((name, crate::appearance::dwarf_tunic_color(identity.colour)));
+        // 13.10 seat amendment 2 (Wolf, 2026-12-06): a face before the name, in ASCII (the shipped
+        // font draws nothing else). None on a world that reports no needs. A miserable dwarf's
+        // name goes cold, as his tui glyph does. Amendment 3 (Wolf, same day): the faces are
+        // green, yellow and red, since grey ones were hard to tell apart by day.
+        let miserable = entity.miserable == Some(true);
+        if let Some(hungry) = entity.hungry {
+            let (face, color) = match (miserable, hungry) {
+                (true, _) => (":( ", crate::appearance::FACE_MISERABLE_COLOR),
+                (false, true) => (":| ", crate::appearance::FACE_HUNGRY_COLOR),
+                (false, false) => (":) ", crate::appearance::FACE_FED_COLOR),
+            };
+            spans.push((face.to_owned(), color));
+        }
+        let name_color = if miserable {
+            crate::appearance::MISERY_TEXT_COLOR
+        } else {
+            crate::appearance::dwarf_tunic_color(identity.colour)
+        };
+        spans.push((name, name_color));
         spans.push((
             format!("{}{newline}", trade(entity).unwrap_or_default()),
             grey,
@@ -3851,6 +3913,8 @@ mod tests {
             profession: Some(profession),
             job: None,
             carrying: None,
+            hungry: None,
+            miserable: None,
         }
     }
 
@@ -3918,6 +3982,44 @@ mod tests {
         assert_eq!(
             name_text(&mut app),
             "Nain Ironhand      woodcutter\nOri Ironhand       hauler\nBifur Ironhand     hauler\nFrar Ironhand      hauler\nDori Ironhand      miner"
+        );
+    }
+
+    /// 13.10 seat amendment 2: on a world that reports needs every roster line opens with a face,
+    /// `:)` fed green, `:|` hungry yellow, `:(` miserable red, and a miserable dwarf's name is
+    /// cold. The
+    /// hunger-off roster above carries no face.
+    #[test]
+    fn the_roster_opens_each_line_with_a_mood_face_and_a_miserable_dwarf_reads_cold() {
+        let mut crew = crew_snapshot();
+        for entity in &mut crew.entities {
+            entity.hungry = Some(false);
+            entity.miserable = Some(false);
+        }
+        crew.entities[1].hungry = Some(true);
+        crew.entities[2].hungry = Some(true);
+        crew.entities[2].miserable = Some(true);
+        let (mut app, _sender, _server) = configured_app_with_snapshot(&[], crew);
+        app.update();
+        const GREY: [u8; 3] = [150, 160, 170];
+        const COLD: [u8; 3] = [110, 120, 150];
+        const GREEN: [u8; 3] = [90, 200, 110];
+        const YELLOW: [u8; 3] = [235, 200, 70];
+        const RED: [u8; 3] = [230, 80, 70];
+        let span = |text: &str, rgb| (text.to_owned(), rgb);
+        assert_eq!(
+            name_spans(&mut app)[..9],
+            [
+                span(":) ", GREEN),
+                span("Nain Ironhand      ", [0x80, 0x4C, 0xA8]),
+                span("woodcutter\n", GREY),
+                span(":| ", YELLOW),
+                span("Ori Ironhand       ", [0x3E, 0x92, 0x4C]),
+                span("hauler\n", GREY),
+                span(":( ", RED),
+                span("Bifur Ironhand     ", COLD),
+                span("miner\n", GREY),
+            ]
         );
     }
 
@@ -4277,6 +4379,44 @@ mod tests {
             super::trade_change_lines(&mut seen, &changed).is_empty(),
             "a change is reported once"
         );
+    }
+
+    /// 13.10: the `miserable on|off` line is printed from the MIRROR, once per change, and the
+    /// selection panel names the need after the trade.
+    #[test]
+    fn a_misery_line_is_reported_once_per_change_and_the_panel_names_the_need() {
+        let mut seen = None;
+        let mut crew = crew_snapshot();
+        for entity in &mut crew.entities {
+            entity.hungry = Some(false);
+            entity.miserable = Some(false);
+        }
+        let mirror = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert!(super::misery_change_lines(&mut seen, &mirror).is_empty());
+        crew.entities[2].hungry = Some(true);
+        crew.entities[2].miserable = Some(true);
+        let changed = Mirror::from_snapshot(crew.clone()).unwrap();
+        assert_eq!(
+            super::misery_change_lines(&mut seen, &changed),
+            vec!["gui dwarf 3 miserable on".to_owned()]
+        );
+        assert!(super::misery_change_lines(&mut seen, &changed).is_empty());
+        let panel: String = super::name_readout_spans(&changed, Some(3))
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect();
+        assert!(panel.contains(" miserable   T: change trade"), "{panel:?}");
+        crew.entities[2].miserable = Some(false);
+        let hungry = Mirror::from_snapshot(crew).unwrap();
+        assert_eq!(
+            super::misery_change_lines(&mut seen, &hungry),
+            vec!["gui dwarf 3 miserable off".to_owned()]
+        );
+        let panel: String = super::name_readout_spans(&hungry, Some(3))
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect();
+        assert!(panel.contains(" hungry   T: change trade"), "{panel:?}");
     }
 
     #[test]
@@ -4779,6 +4919,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -5718,6 +5860,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -5801,6 +5945,8 @@ mod tests {
                     profession: None,
                     job: None,
                     carrying: None,
+                    hungry: None,
+                    miserable: None,
                 },
                 protocol::Entity {
                     id: 5,
@@ -5812,6 +5958,8 @@ mod tests {
                     profession: None,
                     job: None,
                     carrying: None,
+                    hungry: None,
+                    miserable: None,
                 },
             ],
             designations: Vec::new(),
@@ -5869,6 +6017,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             }],
             designations: Vec::new(),
             zones: Vec::new(),
@@ -5985,6 +6135,8 @@ mod tests {
                     profession: None,
                     job: None,
                     carrying: None,
+                    hungry: None,
+                    miserable: None,
                 },
                 protocol::Entity {
                     id: 2,
@@ -5996,6 +6148,8 @@ mod tests {
                     profession: None,
                     job: None,
                     carrying: None,
+                    hungry: None,
+                    miserable: None,
                 },
             ],
             designations: Vec::new(),
@@ -7508,6 +7662,8 @@ mod tests {
                         profession: None,
                         job: None,
                         carrying: None,
+                        hungry: None,
+                        miserable: None,
                     })
                     .collect(),
                 designations: Vec::new(),

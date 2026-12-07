@@ -191,6 +191,8 @@ fn emitter_entity(
         profession: None,
         job: None,
         carrying: None,
+        hungry: None,
+        miserable: None,
     }
 }
 
@@ -201,6 +203,13 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
     let jobs = world.jobs();
     let carrying = world.carrying();
     let clearing = world.clearing();
+    // 13.10 review round 2: a hunger-off world reports no needs, so a client can tell it from a
+    // fed crew.
+    let (hungry, miserable) = if world.hunger_on() {
+        (world.hungry(), world.miserable())
+    } else {
+        (Vec::new(), Vec::new())
+    };
     world
         .dwarves()
         .into_iter()
@@ -236,6 +245,15 @@ fn dwarf_entities(world: &sim_core::World) -> impl Iterator<Item = protocol::Ent
                 .iter()
                 .find(|(carrier_id, _)| *carrier_id == id)
                 .and_then(|(_, stone)| *stone),
+            // 13.10: both read from the sim's rule (ADR 4): no client holds a threshold.
+            hungry: hungry
+                .iter()
+                .find(|(dwarf, _)| *dwarf == id)
+                .map(|(_, hungry)| *hungry),
+            miserable: miserable
+                .iter()
+                .find(|(dwarf, _)| *dwarf == id)
+                .map(|(_, miserable)| *miserable),
         })
 }
 
@@ -249,6 +267,9 @@ fn dwarf_job(job: sim_core::Job) -> protocol::DwarfJob {
         // NOTE: a haul's `target` is the stone's position at creation and goes stale at pick-up,
         // so it is not on the wire.
         sim_core::JobKind::Haul { .. } => protocol::DwarfJob::Haul,
+        sim_core::JobKind::Eat { .. } | sim_core::JobKind::EatPlant => {
+            protocol::DwarfJob::Eat { target }
+        }
     }
 }
 
@@ -536,6 +557,11 @@ mod tests {
                 sim_core::JobKind::Forage,
                 r#"{"forage":{"target":[1,2,3]}}"#,
             ),
+            (
+                sim_core::JobKind::Eat { item: 5 },
+                r#"{"eat":{"target":[1,2,3]}}"#,
+            ),
+            (sim_core::JobKind::EatPlant, r#"{"eat":{"target":[1,2,3]}}"#),
         ] {
             let job = sim_core::Job {
                 id: sim_core::JobId(1),
@@ -546,6 +572,69 @@ mod tests {
             };
             assert_eq!(serde_json::to_string(&super::dwarf_job(job)).unwrap(), wire);
         }
+    }
+
+    /// 13.10 AC 7: each dwarf carries its own `hungry` and `miserable`, read from the sim; a torch
+    /// or the campfire carries neither.
+    #[test]
+    fn each_dwarf_carries_his_own_needs_and_an_emitter_none() {
+        let mut save = sim_core::World::generate(42, sim_core::Dims::DEFAULT)
+            .with_hunger()
+            .to_save();
+        for dwarf in &mut save.dwarves {
+            dwarf.hunger = match dwarf.id {
+                0 => sim_core::MISERABLE_AT,
+                1 => sim_core::EAT_AT,
+                _ => 0,
+            };
+        }
+        let world = sim_core::World::from_save(save);
+        let snap = snapshot(&world, protocol::Speed::Normal);
+        let needs: Vec<(u32, Option<bool>, Option<bool>)> = snap
+            .entities
+            .iter()
+            .filter(|entity| entity.kind == protocol::EntityKind::Dwarf)
+            .map(|entity| (entity.id, entity.hungry, entity.miserable))
+            .collect();
+        assert_eq!(
+            needs,
+            vec![
+                (0, Some(true), Some(true)),
+                (1, Some(true), Some(false)),
+                (2, Some(false), Some(false)),
+                (3, Some(false), Some(false)),
+                (4, Some(false), Some(false)),
+            ]
+        );
+        assert!(
+            snap.entities
+                .iter()
+                .filter(|entity| entity.kind != protocol::EntityKind::Dwarf)
+                .all(|entity| entity.hungry.is_none() && entity.miserable.is_none())
+        );
+    }
+
+    /// 13.10 review round 2: a hunger-off world reports no needs, so a client can tell it from a
+    /// fed crew (the tui then shows no counts). The same save with hunger on reports them.
+    #[test]
+    fn a_hunger_off_world_reports_neither_need() {
+        let save = sim_core::World::generate(42, sim_core::Dims::DEFAULT).to_save();
+        assert!(!save.hunger);
+        let needs = |world: &sim_core::World| -> Vec<(Option<bool>, Option<bool>)> {
+            snapshot(world, protocol::Speed::Normal)
+                .entities
+                .iter()
+                .filter(|entity| entity.kind == protocol::EntityKind::Dwarf)
+                .map(|entity| (entity.hungry, entity.miserable))
+                .collect()
+        };
+        let off = sim_core::World::from_save(save.clone());
+        assert_eq!(needs(&off), vec![(None, None); 5]);
+        let on = sim_core::World::from_save(sim_core::SaveState {
+            hunger: true,
+            ..save
+        });
+        assert_eq!(needs(&on), vec![(Some(false), Some(false)); 5]);
     }
 
     #[test]
@@ -766,6 +855,8 @@ mod tests {
                 profession: None,
                 job: None,
                 carrying: None,
+                hungry: None,
+                miserable: None,
             })
             .collect();
 
