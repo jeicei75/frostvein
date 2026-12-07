@@ -632,22 +632,28 @@
   "17f39d93-0d86-44c7-a283-ce18edd01478.jsonl": {
     "by_model": {
       "claude-fable-5-2": {
-        "cache_creation": 561591,
-        "cache_read": 11887927,
-        "input": 168,
-        "output": 127469
+        "cache_creation": 564110,
+        "cache_read": 12572106,
+        "input": 174,
+        "output": 129195
+      },
+      "claude-opus-5-5": {
+        "cache_creation": 2790104,
+        "cache_read": 143938680,
+        "input": 1166,
+        "output": 521177
       }
     },
-    "cache_creation": 561591,
-    "cache_read": 11887927,
-    "input": 168,
-    "last_ts": "2026-12-07T06:12:54.568Z",
+    "cache_creation": 3354214,
+    "cache_read": 156510786,
+    "input": 1340,
+    "last_ts": "2026-12-07T17:44:50.488Z",
     "marked_at": null,
-    "output": 127469,
+    "output": 650372,
     "primary_only": false,
     "quota_last": null,
     "schema": 2,
-    "turns": 83
+    "turns": 658
   },
   "18cb7e25-0510-41df-bbe5-a9612f6465eb.jsonl": {
     "by_model": {

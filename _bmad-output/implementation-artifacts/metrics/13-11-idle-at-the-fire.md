@@ -11,3 +11,4 @@ New columns are APPENDED, never inserted, so rows written before a column existe
 | phase | tool | model | turns | input | cache_create | cache_read | output | total | est_usd | transcript | recorded | minutes | quota_pp |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | create | claude | claude-fable-5-2 | 83 | 168 | 561,591 | 11,887,927 | 127,469 | 12,577,155 | $25.28 | `17f39d93-0d86-44c7-a283-ce18edd01478.jsonl` | 2026-12-07 06:13 UTC · rates 2026-08-31 | 9 | — |
+| dev | claude | claude-fable-5-2, claude-opus-5-5 | 565 | 1,150 | 2,394,180 | 142,822,384 | 515,896 | 145,733,610 | $50.86 | `17f39d93-0d86-44c7-a283-ce18edd01478.jsonl` | 2026-12-07 17:44 UTC · rates 2026-08-31 | 669 | — |
