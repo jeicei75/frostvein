@@ -71,4 +71,9 @@ here is fixed in this story; anything else goes to an issue.
 
 ## Sitting
 
-(Wolf's words go here.)
+**2026-12-07, run 1 (the fresh game, no orders), branch at `a19d5071`.** Wolf's words:
+
+- Q1: "well it's a big mass of dwarves together so hard to say who is doing and what and when"
+- Q2: "i did once in the start when there were just few dwarves"
+- Q3: "no idea"
+- Q4: not sat.
