@@ -9699,9 +9699,16 @@ mod tests {
         let mut world = World::generate(42, Dims::DEFAULT);
         // 13.11 re-pin: every dwarf's `home` is its own spawn tile now (#227), and a walk to the
         // fire moves it, so the invariant is about a WANDER STEP: a dwarf that wanders with no
-        // path never steps to a tile outside the radius of its home on x and y.
+        // path never steps to a tile outside the radius of its home on x and y. Every dwarf is held
+        // in one wander spell, and the run is long enough (about 130 steps each) that a missing
+        // leash on either axis is crossed: at 200 ticks the y leash went unseen (mutation row 3).
+        for id in 0..5 {
+            let entity = dwarf_entity(&world, id);
+            *world.ecs.get_mut::<super::Idle>(entity).unwrap() =
+                super::Idle::Wander { until: u64::MAX };
+        }
         let mut stepped = 0;
-        for _ in 0..200 {
+        for _ in 0..2_000 {
             let before: Vec<(Pos, Pos, bool)> = (0..5)
                 .map(|id| {
                     let entity = dwarf_entity(&world, id);
