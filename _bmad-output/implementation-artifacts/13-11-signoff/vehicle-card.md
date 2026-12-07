@@ -56,6 +56,23 @@ Optional, the tui in a second WSL window during the run: `cargo run --release -p
 
 The perf log sits beside 13.10's for NFR13.
 
+## Run 2: the spread crew (Amendment 1 trial)
+
+After run 1 ("a big mass of dwarves together"), a trial of four changes:
+
+- **Every arrival has his own home spot**, 10 to 40 cells from the camp, and walks in to it. The first five keep their spots by the fire.
+- **Wider wander:** 8 cells round his home, was 3.
+- **The fire holds at most 8**, walking there or standing. When it is full, a dwarf who would have gone wanders instead.
+- **A dwarf's home never moves to the fire.** After his stand he walks back to his own spot.
+
+Same commands as run 1 (rebuild simd and the gui from the branch first). Give no orders, fast4x, and watch while the crew grows past 50 or so.
+
+**R1. Does the crew read spread out: dwarves living round the valley, a small ring at the fire, and dwarves walking between?**
+
+**R2. Can you now pick out one dwarf napping, one by the fire, and one wandering?**
+
+**R3. Keep it, change it, or drop it? Your words decide Amendment 1.**
+
 ## Questions
 
 **Q1. Is the idle crew alive and not boring at fast4x: wandering, gathering and napping in a mix you can see?**

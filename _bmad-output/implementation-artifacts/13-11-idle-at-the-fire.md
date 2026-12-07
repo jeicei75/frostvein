@@ -222,6 +222,19 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 
 Once ruled: new ACs and tasks here, the implementer asked, code + tests + mutation rows, the full gate, then a re-sit of the card (fresh game, no orders) with the same four questions.
 
+**Wolf, 2026-12-07: "ok well let's try those and then decide".** Built as a trial for the seat in `ab5330b7` (implementer claude-opus-5-5, as ruled at Task 0). A1-A4 as drafted, A5 kept (48), with these choices:
+
+- **A2, one deviation for Wolf to rule:** only arrivals get a home spot. The embark crew keeps its spawn homes by the fire, the starting party. Scattering them too made them start every game walking up to 40 cells away; then a hauler was far off when the first job appeared, and every fresh-world test built on the five-dwarf crew moved (four failed on timing alone).
+- **A1:** only a plain wanderer's path moves his home; a walk to the fire, a stand, a nap or a walk home never does. Beyond his leash a dwarf walks home (new `Idle::ToHome { waited }`, saved, `None` on the wire, refused by simd past the patience). A walk home blocked past the patience keeps the home and plans again round the dwarves standing in the way. (A first cut gave the home up there; the arrivals test caught a dwarf then living 3 cells from the camp.)
+- **A3:** `WANDER_LEASH` 8 for the wander step and the walk-home trigger; `WANDER_RADIUS` stays 3 for the walk-in and fire goal boxes.
+- **A4:** `FIRE_CAP` 8 counts dwarves walking to or standing by the fire (one count over every campfire; there is one).
+
+Measured (release, `simd --bench`): `idle-two-hundred` ends `moved=200 stillest=422 gather=8 nap=24` (was `stillest=635 gather=36 nap=17`); `they-keep-coming` ends `crew=200 arriving=0 moved=200 stillest=512 gather=8 nap=23`.
+
+New tests: `arrivals_walk_in_to_homes_scattered_round_the_camp`, `the_fire_never_draws_more_than_eight`, `a_gatherer_keeps_his_home_and_walks_back_to_it`. Re-pinned with reasons beside them: four lib unit tests (homed where they stand, or a bystander held in a nap: fixture dwarves had stood still only because their home was far off), the camp bound (6 to 11), the cage sweep (`UNFINISHED` [(11,6,3)], slow, finished t4,146; `UNFINISHED_LATE` empty), and the carried-stone test (a refused hauler delivery left out by name, its NOTE's #238 case, probed at delay 15 t1510). Four 13-11 mutation rows re-pointed (audit clean).
+
+**Not yet done, owed once Wolf decides:** new ACs and tasks written into this story, sabotage runs of the three new tests and a re-run of the re-pointed rows, the tick bench, the full gate (the pixel guards read where dwarves stand), and the card's re-sit.
+
 ## Verification
 
 Only the baseline can run at creation, and it was run (Found A, B, C). The control and the RED of the baseline instrument are both in Found A: the same tap reads 5 of 5 at crew 5 and 0 of 200 at crew 200. Each line below states what the dev must produce.
@@ -399,3 +412,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-07 | Full gate RED at `873e632f` on three pixel guards that read where idle dwarves stand; re-pinned (`17350e28`, `f662a51b`; DoF guard: crew held, bar 2.5, Wolf's ruling). Full gate GREEN at `f662a51b`. Status → review. |
 | 2026-12-07 | Pushed `a19d5071` for the seat. Run 1 sat by Wolf (card Sitting): Q1 "well it's a big mass of dwarves together so hard to say who is doing and what and when"; Q2 "i did once in the start when there were just few dwarves"; Q3 "no idea". Q1 and Q3 not judged in a crowd; Q2 seen once. |
 | 2026-12-07 | Amendment 1 DRAFTED from the seat (spread the idle crew: A1 keep home after the fire, A2 scatter homes, A3 wider wander, A4 cap the fire, A5 gather range). Wolf: "most likely all of them but need to think more"; into 13.11, not a new story. Status back to in-progress until ruled and built. |
+| 2026-12-07 | Wolf: "ok well let's try those and then decide". Amendment 1 built as a seat trial `ab5330b7` (A1-A4; A5 kept; deviation: only arrivals get home spots, the embark crew stays by the fire). Fast gate green; full gate, mutation runs and ACs owed after Wolf decides. Card Run 2 added. |
