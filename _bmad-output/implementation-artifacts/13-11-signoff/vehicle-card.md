@@ -73,6 +73,20 @@ Same commands as run 1 (rebuild simd and the gui from the branch first). Give no
 
 **R3. Keep it, change it, or drop it? Your words decide Amendment 1.**
 
+## Run 3: stroll and linger
+
+After run 2 ("they walk maybe 4s stop and continue and stop again"), one change on top of run 2:
+
+- **A wanderer strolls 2 to 6 cells in one go**, at walking pace, then **lingers 2 to 25 seconds** (at Normal) before the next stroll. Each dwarf draws his own lengths every time, so no two keep one tempo.
+
+Same commands, no orders, fast4x and Normal, while the crew grows past 50 or so.
+
+**S1. Does the idle crew still read as one tempo, or does each dwarf keep his own?**
+
+**S2. Do the lingers feel right: too long (a still crowd), too short, or about right?**
+
+**S3. Keep it, change it, or drop it?**
+
 ## Questions
 
 **Q1. Is the idle crew alive and not boring at fast4x: wandering, gathering and napping in a mix you can see?**
@@ -94,3 +108,5 @@ here is fixed in this story; anything else goes to an issue.
 - Q2: "i did once in the start when there were just few dwarves"
 - Q3: "no idea"
 - Q4: not sat.
+
+**2026-12-07, run 2 (the spread crew), branch at `b554e0cc`.** Wolf's words: "ok better.. but maybe one of the issues is that all dwarves are kind of in sync... they walk maybe 4s stop and continue and stop again .. so it doesn't look natural". On the rhythm: "Same rhythm, each his own". R1-R3 not answered one by one.
