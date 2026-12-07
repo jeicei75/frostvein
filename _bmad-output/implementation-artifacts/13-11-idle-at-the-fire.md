@@ -5,7 +5,7 @@ baseline_commit: 91a58410
 
 # Story 13.11: Idle at the Fire
 
-Status: review
+Status: in-progress
 
 ## Story
 
@@ -200,6 +200,28 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 - [x] **Task 9: the seat card (AC 13).** NEW `13-11-signoff/vehicle-card.md` in 13.10's skeleton: the run in the seat's form; what to watch in a fresh game with no orders at fast4x (wanderers taking ramps, the ring at the fire, nappers, the crew growing); one question on "not boring", one on each pose, one on the tui look; the sitting in Wolf's words.
 - [x] **Task 10: the gate.** `RUST_TEST_THREADS=1 scripts/gate.sh`, once, at PR (memory: `gate-ooms-at-default-parallelism`).
 
+## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- DRAFT, Wolf to rule
+
+**What the seat found.** Run 1 (`a19d5071`): "it's a big mass of dwarves together so hard to say who is doing and what and when"; "200 dwarves next to fireplace is too much"; and "now it has looked overall the same for a two or more stories and hard to see what happens unless digging or cutting trees". Wolf ruled (2026-12-07) that the fix goes into 13.11 as an amendment, and named the four changes below as "most likely all of them but need to think more". **Nothing is coded until Wolf rules A1-A5.**
+
+**Why it is a mass, read from the code at `a19d5071`:**
+
+- Every arrival walks to "a free cell near the camp" (`Arriving::to`, 13.8), and the walk's end becomes his home. So about 195 of 200 dwarves have their home within a few cells of the camp. This predates 13.11; on `main` nobody moved, so it never showed.
+- Wandering stays within `WANDER_RADIUS` = 3 cells of home (`lib.rs:40`, used at `:4184`). The same constant also sizes an arrival's goal box (`goal_box`, `near_arrival_target`).
+- **A 13.11 defect:** any idle walk that ends sets `wander.home = *pos` (`lib.rs:4054`), the walk to the fire included. After one stand by the fire, his home is the fire for good. This contradicts Q3's ruling (home = his own spawn cell).
+- The fire has no cap. A gatherer walks over however many stand there, waits up to `ARRIVAL_PATIENCE_TICKS` for a gap, then stands where he got to. The 256² idle test measured 36 by the fire at once.
+- Kept as is: a dwarf whose job ends calls the cell he finished on home (`lib.rs:2509`). This already spreads workers about.
+
+**Proposed, for Wolf to rule (first numbers; timing and numbers are tuned later, as Q2 ruled):**
+
+- **A1. Keep home after the fire** (recommended: yes). A walk to the fire no longer moves a dwarf's home; after his stand he walks back to his own spot.
+- **A2. Scatter the homes** (recommended: yes). Every dwarf, the first crew and each arrival, gets his own seeded home spot round the camp, about 10-40 cells out on standable ground reachable from the camp. An arrival walks in to his own spot. Cost: arrivals walk farther, and every committed scenario's end line moves again (re-pinned with reasons, as in Tasks 1-8).
+- **A3. Wider wander** (recommended: yes). The wander leash goes from 3 to about 8 cells. It is split from the arrival goal box's constant, which stays 3.
+- **A4. Cap the fire** (recommended: yes). At most about 8 dwarves (one ring) stand by the fire, counting those walking there. When it is full, a dwarf who would have gathered wanders instead.
+- **A5. Gather range.** With homes 10-40 cells out, `GATHER_RANGE` 48 still takes in every dwarf. Keep it, or shrink it so only those living near go (recommended: keep, the cap does the work).
+
+Once ruled: new ACs and tasks here, the implementer asked, code + tests + mutation rows, the full gate, then a re-sit of the card (fresh game, no orders) with the same four questions.
+
 ## Verification
 
 Only the baseline can run at creation, and it was run (Found A, B, C). The control and the RED of the baseline instrument are both in Found A: the same tap reads 5 of 5 at crew 5 and 0 of 200 at crew 200. Each line below states what the dev must produce.
@@ -376,3 +398,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-07 | Dev (claude-opus-5-5): Tasks 1-9 done at `873e632f`. 26 of 26 mutation rows killed (row 3 after a strengthened test), 8 re-pointed older rows killed. Bench: `idle-two-hundred` +63% (0.052 to 0.085 ms) and `they-keep-coming` +6% beyond floor, for Wolf; `two-hundred-on-256` within floor. |
 | 2026-12-07 | Full gate RED at `873e632f` on three pixel guards that read where idle dwarves stand; re-pinned (`17350e28`, `f662a51b`; DoF guard: crew held, bar 2.5, Wolf's ruling). Full gate GREEN at `f662a51b`. Status → review. |
 | 2026-12-07 | Pushed `a19d5071` for the seat. Run 1 sat by Wolf (card Sitting): Q1 "well it's a big mass of dwarves together so hard to say who is doing and what and when"; Q2 "i did once in the start when there were just few dwarves"; Q3 "no idea". Q1 and Q3 not judged in a crowd; Q2 seen once. |
+| 2026-12-07 | Amendment 1 DRAFTED from the seat (spread the idle crew: A1 keep home after the fire, A2 scatter homes, A3 wider wander, A4 cap the fire, A5 gather range). Wolf: "most likely all of them but need to think more"; into 13.11, not a new story. Status back to in-progress until ruled and built. |
