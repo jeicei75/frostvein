@@ -38,22 +38,42 @@ p.write_text(s.replace(old, 'spawn_dwarf(&mut self.ecs, pos, camp, identity, pro
 PY
 
 # Re-pointed Amendment 1 (was "a wander step takes no seeded pause"): the seeded pause became the
-# linger after a stroll. Every linger one length is the lockstep rhythm again.
+# linger after a stroll. Every linger one length is the lockstep rhythm again. Re-pointed run 3: the
+# draw is `skewed`'s now; a fixed draw is one length.
 mutation "5 every linger is one length (AC 5, Amendment 1)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '    (LINGER_TICKS.start() + idle_choice(seed, dwarf, tick) / 100 % span) as u32\n'
+old = '        idle_choice(seed, dwarf, tick) / 100 % (SKEW_STEPS + 1),\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '    (LINGER_TICKS.start() + 0 * (idle_choice(seed, dwarf, tick) / 100 % span)) as u32\n'))
+p.write_text(s.replace(old, '        500 + 0 * (idle_choice(seed, dwarf, tick) / 100 % (SKEW_STEPS + 1)),\n'))
 PY
 
 # Amendment 1 (Wolf at the seat: walk, stop, walk on one tempo): a stroll is one cell again.
 mutation "5b a stroll is one cell (Amendment 1)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = 'const STROLL_STEPS: std::ops::RangeInclusive<usize> = 2..=6;\n'
+old = 'const STROLL_STEPS: std::ops::RangeInclusive<u64> = 2..=25;\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, 'const STROLL_STEPS: std::ops::RangeInclusive<usize> = 1..=1;\n'))
+p.write_text(s.replace(old, 'const STROLL_STEPS: std::ops::RangeInclusive<u64> = 1..=1;\n'))
+PY
+
+# Run 3 (Wolf at the seat: "especially for walking sometimes much longer"): no stroll is long.
+mutation "5c no stroll is long (run 3)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = 'const STROLL_STEPS: std::ops::RangeInclusive<u64> = 2..=25;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'const STROLL_STEPS: std::ops::RangeInclusive<u64> = 2..=6;\n'))
+PY
+
+# Run 3 ("walking and stopping takes always as long time for all dwarves"): the lingers are run 3's
+# even 2-25 s again, never very short or long.
+mutation "5d the lingers are neither short nor long (run 3)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = 'const LINGER_TICKS: std::ops::RangeInclusive<u64> = 10..=400;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'const LINGER_TICKS: std::ops::RangeInclusive<u64> = 20..=250;\n'))
 PY
 
 mutation "6 nobody naps: the nap share is gone (Q2)" sim-core an_idle_crew_wanders_gathers_at_the_fire_and_naps <<'PY'

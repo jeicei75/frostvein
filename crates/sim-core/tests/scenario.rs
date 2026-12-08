@@ -2948,8 +2948,10 @@ fn a_busy_crew_never_shares_a_tile_and_still_works() {
     // 13.11 Amendment 1 re-pin (was (68,65,9)): strolls and lingers move where the idle crew
     // stands, so the loop lands on the next cell north. Read by probe: down to this one mark at
     // t1222, its channel job let go and retried every cycle out to t16,000, the same loop.
-    const LEFT_BY_187: [(Pos, DesignationKind); 1] =
-        [(Pos { x: 68, y: 63, z: 9 }, DesignationKind::Channel)];
+    // 13.11 run 3 re-pin (was (68,63,9)): walks and lingers drawn skewed move the idle crew again,
+    // and no cut lands on #187's loop: all 25 clear inside the 3,000, as on `main`. Which run lands
+    // on the loop is timing; 13.18 still owns #187.
+    const LEFT_BY_187: [(Pos, DesignationKind); 0] = [];
     let mut marks_cleared_at = None;
     let mut first_stone_on_pile = None;
     // AC10: where each uncarried item lay at the end of the previous tick.
@@ -3046,8 +3048,8 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.4: each run goes on to this tick once; `frozen`, `unfinished` and `worked` are read at
     // TICKS, `landed` over the whole run, and the marks left here are `UNFINISHED_LATE`.
     const LATE_TICKS: u64 = 16_000;
-    // 13.11 Amendment 1 re-pin (was 500): a linger (up to 260) then a nap or a stand at the fire
-    // (300) is a dwarf still by design. Measured worst 658 over the sweep's 32 runs; a cage holds for
+    // 13.11 Amendment 1 re-pin (was 500): a linger (up to 260; 410 since run 3) then a nap or a
+    // stand at the fire (300) is a dwarf still by design. Measured worst 658 over the sweep's 32 runs; a cage holds for
     // thousands. The bound is the two-hundred test's `IDLE_STILL_BOUND`.
     const STILL_BOUND: u64 = 1_000;
     // (seed, channel width, dwarf). An idle dwarf whose every same-level neighbour is a stone,
@@ -3120,7 +3122,15 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // tree trunk, south a loose block (item 37). No mark left.
     // 13.11 re-pin (#186 fixed: wander climbs ramps): all three GONE. Was [(13,6,0), (15,4,1),
     // (15,4,4)], each a dwarf whose same-level sides were closed; every one had a ramp step.
-    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 0] = [];
+    // 13.11 run 3 re-pin (was none; walks and lingers drawn skewed, lingers up to 400): two cages
+    // that open, read by probe. Each is a loose stone on three sides and his one way out, a step
+    // down towards the fire, held by another dwarf resting there; he stands until it is free.
+    // (6,4,2) [64,67,8] still t2747-t3790 (1,043): stones 13, 12, 20 north, west, south; dwarf 3
+    // on [65,67,7] through a linger, a stand by the fire and a wander spell. He walks on at t3790.
+    // (11,4,4) [95,67,22] still t1619-t3138 (1,519): stones 15, 16, 11 north, west, south; dwarf
+    // 2, then dwarf 0, on [96,67,21] by the fire. He stands by the fire, a wander spell, the
+    // fire again, a spell, a nap, and walks on at t3138.
+    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 2] = [(6, 4, 2), (11, 4, 4)];
     // (seed, channel width, marks left) after `TICKS` (12.9 review run 2: the sweep pins marks, so
     // a new refusal loop goes red). Every one of these ends with the pile full. Two shapes are
     // known: a mark whose miner is refused at completion over and over (#187), and a mark walled in
@@ -3153,7 +3163,10 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.11 Amendment 1 re-pin (was [(6,6,3), (11,6,7), (13,6,1)]): idle dwarves wander a leash
     // of 8 now, so they stand elsewhere when claims are made. (6,6,3) and (13,6,1) finish inside
     // the 4,000; (11,6,3) is SLOW, not stuck: read by probe, finished at t4,146.
-    const UNFINISHED: [(u64, i32, usize); 2] = [(0, 4, 1), (12, 6, 10)];
+    // 13.11 run 3 re-pin (was [(0,4,1), (12,6,10)]; walks and lingers drawn skewed move the idle
+    // crew again), each read by probe to 16,000. (11,6,1) and (12,6,1) are SLOW, not stuck:
+    // finished at t4,003 and t7,474. (0,6,1) and (6,4,1) are stuck: `UNFINISHED_LATE`.
+    const UNFINISHED: [(u64, i32, usize); 4] = [(0, 6, 1), (6, 4, 1), (11, 6, 1), (12, 6, 1)];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -3190,7 +3203,15 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // `work_positions`' Channel arm); 15 loose stones lie within 2 cells of it. #218's shape.
     // 13.11 Amendment 1 re-pin (was [(13, 6, 1)]): none left. (13,6,1) now finishes inside the
     // 4,000. Which run lands on #218's shapes is timing.
-    const UNFINISHED_LATE: [(u64, i32, usize); 0] = [];
+    // 13.11 run 3 re-pin (was none): two, read by probe over t15,000-16,000. Both are #218's shapes.
+    // (0,6,1) mark (68,66,12), channel: #187's loop. The miner (dwarf 1) claims it, works it from
+    // [68,65,11] in the pit, lets go 52 ticks later, and claims it again after the 20-tick
+    // cooldown, 30 times in the 1,000 ticks. The pit is walled by stones 41, 42, 48, 51, 52, 54
+    // and the pile is full (0 of 9 free), so none is hauled.
+    // (6,4,1) mark (68,64,8), channel: nobody claims it in the 1,000 ticks (a cooldown restamped by
+    // `claim_jobs`). The cells round it at z7-8 hold stones 16, 22, 24, 26, 28-32, 34-36, and every
+    // dwarf is outside. #182 mode ii, as (4,6,1) and (9,6,1) were.
+    const UNFINISHED_LATE: [(u64, i32, usize); 2] = [(0, 6, 1), (6, 4, 1)];
     let mut runs = 0;
     let mut frozen = Vec::new();
     let mut unfinished = Vec::new();

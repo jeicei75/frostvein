@@ -62,10 +62,16 @@ const ARRIVAL_PROFESSIONS: [(Profession, u32); 3] = [
 const WANDER_REST_TICKS: u32 = 10;
 /// 13.11 Amendment 1 (Wolf at the seat: "they walk maybe 4s stop and continue and stop again .. so
 /// it doesn't look natural"): a wanderer strolls this many cells in one go, at the walking pace.
-const STROLL_STEPS: std::ops::RangeInclusive<usize> = 2..=6;
-/// 13.11 Amendment 1: then lingers a seeded while in this range (2-25 s at Normal), different for
-/// each dwarf and each stroll, so no two keep one rhythm.
-const LINGER_TICKS: std::ops::RangeInclusive<u64> = 20..=250;
+/// Run 3 ("walking and stopping takes always as long time for all dwarves ... especially for
+/// walking sometimes much longer"): drawn `skewed`, so about one in five is 2 cells and one in
+/// four is 15 or more.
+const STROLL_STEPS: std::ops::RangeInclusive<u64> = 2..=25;
+/// 13.11 Amendment 1: then lingers a seeded while in this range (1-40 s at Normal), different for
+/// each dwarf and each stroll, so no two keep one rhythm. Drawn `skewed` (run 3): about a third
+/// under 6 s, one in five over 25 s; the mean (about 14 s) stays at run 3's even 2-25 s draw.
+const LINGER_TICKS: std::ops::RangeInclusive<u64> = 10..=400;
+/// 13.11 run 3: the resolution of a `skewed` draw.
+const SKEW_STEPS: u64 = 1_000;
 /// 13.11 (FR66): how long a wander spell lasts before the dwarf chooses again (30 s at 1x).
 const IDLE_SPELL_TICKS: u64 = 300;
 /// 13.11: how long a gatherer holds by the fire once its walk ends.
@@ -4310,7 +4316,7 @@ fn wander(
         // A*'s own neighbours, so it takes a ramp up or down like any walk. The leash to `home` is
         // on x and y only. The order is A*'s, and the draw indexes into it, so it is a sim outcome:
         // do not reorder it.
-        let steps = rng.0.random_range(STROLL_STEPS);
+        let steps = skewed(STROLL_STEPS, rng.0.random_range(0..=SKEW_STEPS));
         let mut route: Vec<Pos> = Vec::new();
         let mut at = here;
         for _ in 0..steps {
@@ -4365,8 +4371,19 @@ fn round_the_crowd(blocked: &BTreeSet<Pos>, occupied: &BTreeSet<Pos>, here: Pos)
 
 /// 13.11 Amendment 1: how long a dwarf lingers after a stroll ending on `tick`, in `LINGER_TICKS`.
 fn linger(seed: u64, dwarf: Id, tick: u64) -> u32 {
-    let span = LINGER_TICKS.end() - LINGER_TICKS.start() + 1;
-    (LINGER_TICKS.start() + idle_choice(seed, dwarf, tick) / 100 % span) as u32
+    skewed(
+        LINGER_TICKS,
+        idle_choice(seed, dwarf, tick) / 100 % (SKEW_STEPS + 1),
+    ) as u32
+}
+
+/// 13.11 run 3: a value in `range` from a draw `x` in `0..=SKEW_STEPS`, squared so most land near
+/// the start and some far out (median at a quarter of the span). Cubed (tried first) put 35% of a
+/// crowd's strolls at the 2-cell floor. Integer maths, so a sim outcome is the same on every
+/// machine.
+fn skewed(range: std::ops::RangeInclusive<u64>, x: u64) -> u64 {
+    let span = range.end() - range.start();
+    range.start() + span * x * x / (SKEW_STEPS * SKEW_STEPS)
 }
 
 /// 13.11: a gatherer's walk is over (its path ended, was given up, or it ran out of patience): it
@@ -11197,10 +11214,11 @@ mod tests {
     }
 
     /// 13.11 Amendment 1 re-pin (was `a_wander_step_rests_ten_ticks_plus_its_seeded_pause`; Wolf at
-    /// the seat: every dwarf walked, stopped, walked on one tempo): a wanderer strolls 2-6 cells at
-    /// the walking pace, one step every `STEP_REST_TICKS` + 1 ticks, then lingers 20-250 ticks
-    /// more. The oracle is the ranges, written out here, not `linger`. Dwarf 0's spell is held open
-    /// and he is homed where he stands, so he only strolls.
+    /// the seat: every dwarf walked, stopped, walked on one tempo): a wanderer strolls 2-25 cells at
+    /// the walking pace, one step every `STEP_REST_TICKS` + 1 ticks, then lingers 10-400 ticks
+    /// more. Run 3 (every walk and every stop "as long" as the next): mostly short, some long. The
+    /// oracle is the ranges and the spread, written out here, not `linger` or `skewed`. Dwarf 0's
+    /// spell is held open and he is homed where he stands, so he only strolls.
     #[test]
     fn a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while() {
         let mut world = World::generate(42, Dims::DEFAULT);
@@ -11210,7 +11228,7 @@ mod tests {
             super::Idle::Wander { until: u64::MAX };
         let mut moves = Vec::new();
         let mut was = world.dwarves()[0].1;
-        while moves.len() < 60 {
+        while moves.len() < 400 {
             world.step();
             let now = world.dwarves()[0].1;
             if now != was {
@@ -11231,9 +11249,9 @@ mod tests {
                 steps = 1;
             } else {
                 assert!(
-                    (30..=260).contains(&gap),
+                    (20..=410).contains(&gap),
                     "after the step on tick {} he stood {gap} ticks: neither the walking pace (10), \
-                     a cut stroll (21) nor a linger (30-260)",
+                     a cut stroll (21) nor a linger (20-410)",
                     pair[0]
                 );
                 lingers.insert(gap);
@@ -11249,7 +11267,7 @@ mod tests {
         // The last stroll may be cut off by the count; the others are whole.
         for stroll in &strolls {
             assert!(
-                (1..=6).contains(stroll),
+                (1..=25).contains(stroll),
                 "a stroll of {stroll} steps: {strolls:?}"
             );
         }
@@ -11259,6 +11277,16 @@ mod tests {
             "few strolls of three or more: {strolls:?}"
         );
         assert!(lingers.len() > 3, "the lingers were {lingers:?}");
+        // Run 3: short and long both, in walks and in stops: a 2-cell stroll and one of 15 or
+        // more; a linger under 2 s and one over 29 s.
+        assert!(
+            strolls.contains(&2) && strolls.iter().any(|s| *s >= 15),
+            "strolls {strolls:?}"
+        );
+        assert!(
+            lingers.iter().any(|g| *g < 30) && lingers.iter().any(|g| *g > 300),
+            "lingers {lingers:?}"
+        );
     }
 
     // ---- 12.12 goals: a world with hand-placed items on a pile ----
