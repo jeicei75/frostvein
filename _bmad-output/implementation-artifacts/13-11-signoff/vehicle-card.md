@@ -87,6 +87,21 @@ Same commands, no orders, fast4x and Normal, while the crew grows past 50 or so.
 
 **S3. Keep it, change it, or drop it?**
 
+## Run 4: walks and stops of any length
+
+After run 3 ("walking and stopping takes always as long time for all dwarves ... especially for walking sometimes much longer"), one change on top of run 3:
+
+- **A stroll is 2 to 25 cells**, most of them short and some long (about one in four 15 or more).
+- **A linger is 1 to 40 seconds** (at Normal), most of them short and some long. On average the crowd stands as long as in run 3.
+
+Same commands, no orders, fast4x and Normal, while the crew grows past 50 or so.
+
+**T1. Do the walks and the stops now read as different lengths, dwarf to dwarf and stroll to stroll?**
+
+**T2. Are the long walks long enough, or too long (a crowd always on the move)?**
+
+**T3. Keep it, change it, or drop it?**
+
 ## Questions
 
 **Q1. Is the idle crew alive and not boring at fast4x: wandering, gathering and napping in a mix you can see?**
@@ -110,3 +125,5 @@ here is fixed in this story; anything else goes to an issue.
 - Q4: not sat.
 
 **2026-12-07, run 2 (the spread crew), branch at `b554e0cc`.** Wolf's words: "ok better.. but maybe one of the issues is that all dwarves are kind of in sync... they walk maybe 4s stop and continue and stop again .. so it doesn't look natural". On the rhythm: "Same rhythm, each his own". R1-R3 not answered one by one.
+
+**2026-12-08, run 3 (stroll and linger), branch at `94e06fe6`.** Wolf's words: "Well now they have their own tempo except walking and stopping takes always as long time for all dwarves so length for walking and waiting could be random and especially for walking sometimes much longer". S1: each his own tempo. S2/S3 not answered one by one.
