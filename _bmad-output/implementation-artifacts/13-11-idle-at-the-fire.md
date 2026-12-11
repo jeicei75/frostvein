@@ -5,7 +5,7 @@ baseline_commit: 91a58410
 
 # Story 13.11: Idle at the Fire
 
-Status: in-progress
+Status: review
 
 ## Story
 
@@ -210,7 +210,7 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 - [x] **Task 10: the gate.** `RUST_TEST_THREADS=1 scripts/gate.sh`, once, at PR (memory: `gate-ooms-at-default-parallelism`).
 - [x] **Task 11: the amendment, built for the seat (AC 14, 15).** `ab5330b7` (A1-A4), `1732dfd9` (stroll and linger), `ecf00aca` (skewed lengths); re-pins with reasons beside each, recorded in Amendment 1 above. Card runs 2-4 sat.
 - [x] **Task 12: the amendment's mutation rows (AC 16).** Rows 27-36, a refusal test for the walk home past its patience (none existed: row 33 would have survived), and the stroll test bounded as it runs and asserting A3 directly (row 34 hung it: `while moves.len() < 400` had no tick cap, and a stroll waiting in the way never moves again). Run the 13-11 table and the re-pointed older rows; save to `13-11-signoff/`.
-- [ ] **Task 13: the delta and the gate on the kept code (AC 16).** End lines main vs HEAD, `RUNS=5 scripts/tick-bench.sh main HEAD`, then `RUST_TEST_THREADS=1 scripts/gate.sh`, each saved to `13-11-signoff/` at its sha.
+- [x] **Task 13: the delta and the gate on the kept code (AC 16).** End lines main vs HEAD, `RUNS=5 scripts/tick-bench.sh main HEAD`, then `RUST_TEST_THREADS=1 scripts/gate.sh`, each saved to `13-11-signoff/` at its sha.
 
 ## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- KEPT (run 4, 2026-12-09)
 
@@ -264,7 +264,7 @@ Re-pinned, reasons beside each: the stroll test (ranges 1-25 cells and 20-410 ti
 
 **Run 4 (`0519b28a`), Wolf:** "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". **Kept**, A1-A4 and the stroll with skewed lengths; the lengths are tuned later (Q2's ruling stands). The A2 deviation (the embark crew keeps its homes by the fire) went through runs 2-4 with no word against it: it stays, recorded as kept at the seat, not as a separate ruling. ACs 14-16 and Tasks 11-13 below are the amendment's.
 
-**Amendment 1 kept at run 4 (2026-12-09).** Owed: Tasks 12-13 (mutation runs, the tick bench, the full gate), then review.
+**Amendment 1 kept at run 4 (2026-12-09).** Tasks 12-13 done; full gate GREEN at `86651cb7`. Owed: review.
 
 ## Verification
 
@@ -404,6 +404,7 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
   - Full gate RED (`gate-full-ef86c454.txt`, 2,193 s): two pixel guards, everything else green. Both read where idle dwarves stand at the freeze, the same family as at `873e632f`:
     - `bloom_lifts_the_camp_halo_without_brightening_open_snow`: median rise 5 against the 6 floor (mean rise 4.10, over its 3.0). The strolls and the wider leash walked lanterns out of `CAMP`. Held as the DoF guard is (Wolf's 2026-12-07 ruling): rise 7, mean 4.06. No bar moved.
     - `select_frames_a_different_dwarf_per_id_and_wears_his_own_colour`: margins −0.003 / −0.0004; the strolls moved both dwarves off the shared window. Held too, so idle tuning no longer moves the windows, and re-read from the captures: dwarf 0 (610,264,626,280), dwarf 2 (606,290,622,306). Shipped 0.039 / 0.056; every tunic painted red (a scratch build in its own target dir) 0.005 / −0.0005; floor 0.03 unchanged. A shared window peaked at 0.026.
+- **Full gate at `86651cb7`: GREEN** (`gate-full-86651cb7.txt`, 2,188 s, `RUST_TEST_THREADS=1`).
 - **Full gate at `873e632f`: RED** (`gate-full-873e632f.txt`, 2,221 s). Three pixel guards failed; everything else passed. All three read where idle dwarves stand when the world freezes, not the effect each guards:
   - `the_startup_line_reports_the_resolved_asset_source`: the disk run read `meshes=4`, not 5. Both runs shared one daemon, so the second started later, and a dwarf had climbed above `--z 9` (#186). Fix: one fresh daemon per run, as every other capture has (`17350e28`).
   - `select_frames_a_different_dwarf_per_id_and_wears_his_own_colour`: dwarf 2's window fell on his pack (margin −0.006). Both selected dwarves are now framed from behind in one pose, so one skirt window (640,314,656,330) serves both: shipped 0.044 / 0.049, a scratch all-red build −0.003 / −0.007 against the 0.03 floor (`17350e28`).
@@ -460,3 +461,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-07 | Run 2 sat by Wolf: "ok better.. but maybe one of the issues is that all dwarves are kind of in sync... they walk maybe 4s stop and continue and stop again .. so it doesn't look natural"; then "Same rhythm, each his own". Stroll and linger built as a trial in `1732dfd9` (fast gate green; sim-core and simd tests green, serve.rs included). Card Run 3 added. |
 | 2026-12-08 | Run 3 sat by Wolf: each his own tempo, but walks and stops "always as long time for all dwarves". Skewed lengths built as a trial in `ecf00aca` (fast gate green). Card Run 4 added. |
 | 2026-12-09 | Run 4 sat by Wolf: "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". Amendment 1 kept; ACs 14-16 and Tasks 11-13 written. Mutation rows 27-36 added, with a refusal test for a walk home past its patience, the stroll test bounded as it runs, and a direct A3 assert in it. |
+| 2026-12-11 | Tasks 12-13: mutation runs (five survivors traced and pinned, `d467380f`; all killed), end lines and bench at `ef86c454`; full gate RED on the bloom and select guards (idle dwarves at the freeze), both now hold the crew, select re-read per dwarf (`86651cb7`). Full gate GREEN at `86651cb7`. Status → review. |
