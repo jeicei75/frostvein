@@ -1,0 +1,32 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== wander never assigns the chosen position ===
+thread 'tests::dwarves_spawn_idle_and_wander_in_staggered_id_order' (61625) panicked at crates/sim-core/src/lib.rs:9847:9:
+assertion `left != right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+=== wander choice is constant candidate zero ===
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+
+=== wander cooldown never resets ===
+thread 'tests::a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while' (63339) panicked at crates/sim-core/src/lib.rs:11262:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.30s
+
+=== wander radius widens from three to six ===
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.07s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+
+=== wander forgets the rule, job routing keeps it ===
+thread 'tests::a_dwarf_never_stands_in_a_fire' (65231) panicked at crates/sim-core/src/lib.rs:9889:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.01s
+
+================ MUTATION RESULTS ================
+wander never assigns the chosen position                     KILLED
+wander choice is constant candidate zero                     SURVIVED
+wander cooldown never resets                                 KILLED
+wander radius widens from three to six                       SURVIVED
+wander forgets the rule, job routing keeps it                KILLED
+
+2 mutation(s) did not KILL. SURVIVED = the test is not pinning what it claims.
+NO-COMPILE / NO-COLLECT / APPLY-FAILED = the sabotage itself is broken and pins nothing; fix it.

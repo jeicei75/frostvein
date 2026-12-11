@@ -10,10 +10,12 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, "        let _ = first;\n"))
 PY
 
-mutation "wander choice is constant candidate zero" sim-core wander_directions_are_not_constant <<'PY'
+mutation "wander choice is constant candidate zero" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-# Re-pointed 13.11 Amendment 1: the draw is per stroll cell.
+# Re-pointed 13.11 Amendment 1: the draw is per stroll cell. A stroll never steps back, so it turns
+# at the leash and `wander_directions_are_not_constant` passed (SURVIVED); the stroll test's
+# heading spread kills it (y headings 15 and 21 of 400).
 old = "            at = candidates[rng.0.random_range(0..candidates.len())];\n"
 assert s.count(old) == 1
 p.write_text(s.replace(old, "            at = candidates[0];\n"))
@@ -55,12 +57,14 @@ assert old in s
 p.write_text(s.replace(old, "    let _ = state;\n    protocol::JobState::Idle\n"))
 PY
 
-mutation "wander radius widens from three to six" sim-core dwarves_stay_standable_and_near_home <<'PY'
+# Re-pointed 13.11 Amendment 1 (A3): the wander leash is `WANDER_LEASH` (8) now; `WANDER_RADIUS` sizes
+# only the walk-in and fire goal box. The test reads the ruled 8 written out, not the constant.
+mutation "wander leash widens from eight to sixteen" sim-core dwarves_stay_standable_and_near_home <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = "const WANDER_RADIUS: i32 = 3;\n"
-assert old in s
-p.write_text(s.replace(old, "const WANDER_RADIUS: i32 = 6;\n"))
+old = "const WANDER_LEASH: i32 = 8;\n"
+assert s.count(old) == 1
+p.write_text(s.replace(old, "const WANDER_LEASH: i32 = 16;\n"))
 PY
 
 mutation "spawn consumes the worldgen stream again" sim-core spawn_positions_for_seed_42_are_pinned <<'PY'

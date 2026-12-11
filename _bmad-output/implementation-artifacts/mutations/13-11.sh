@@ -286,12 +286,16 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, '        .filter(|(.., idle)| matches!(**idle, Idle::AtFire { .. }))\n'))
 PY
 
-mutation "32 a blocked arrival never plans round the crowd (Amendment 1)" sim-core every_arrival_ends_its_walk_near_its_destination <<'PY'
+# First written as "plans through the crowd" against `every_arrival_ends_...`: SURVIVED. Since the
+# skewed lengths no arrival in that run is held past his patience with a way round; the new test
+# holds one behind a dwarf who never moves. (Planning through the crowd also dies there: he waits
+# for good and the test's 2,000-tick bound fails.)
+mutation "32 a blocked arrival settles short, never trying a way round (Amendment 1)" sim-core an_arrival_blocked_past_his_patience_walks_round_to_his_destination <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                                            &round_the_crowd(&blocked, &occupied, here),\n'
+old = '                                    match round {\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                                            &blocked,\n'))
+p.write_text(s.replace(old, '                                    match round.filter(|_| false) {\n'))
 PY
 
 mutation "33 the validator takes a walk home past its patience (A1)" simd a_walk_home_past_its_patience_save_is_logged_and_the_daemon_keeps_ticking <<'PY'

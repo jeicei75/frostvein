@@ -9923,11 +9923,15 @@ mod tests {
                     (
                         *world.ecs.get::<Pos>(entity).unwrap(),
                         world.ecs.get::<super::Wander>(entity).unwrap().home,
-                        world.ecs.get::<super::Path>(entity).is_none()
-                            && matches!(
-                                world.ecs.get::<super::Idle>(entity).unwrap(),
-                                super::Idle::Wander { .. }
-                            ),
+                        // A stroll's later cells are walked as a `Path`: they are wander steps
+                        // too (rows 2 and 3 survived while only a stroll's first step counted).
+                        match world.ecs.get::<super::Idle>(entity).unwrap() {
+                            super::Idle::Stroll { .. } => true,
+                            super::Idle::Wander { .. } => {
+                                world.ecs.get::<super::Path>(entity).is_none()
+                            }
+                            _ => false,
+                        },
                     )
                 })
                 .collect();
@@ -9937,12 +9941,11 @@ mod tests {
             {
                 if wandering && pos != start {
                     stepped += 1;
+                    // The ruled leash (A3) written out, not `WANDER_LEASH`, so widening the
+                    // constant fails here too.
                     assert!(
-                        (pos.x - home.x).abs() <= super::WANDER_LEASH
-                            && (pos.y - home.y).abs() <= super::WANDER_LEASH,
-                        "dwarf wandered from {start:?} to {pos:?}, outside WANDER_LEASH {} of \
-                         home {home:?}",
-                        super::WANDER_LEASH
+                        (pos.x - home.x).abs() <= 8 && (pos.y - home.y).abs() <= 8,
+                        "dwarf wandered from {start:?} to {pos:?}, outside 8 cells of home {home:?}"
                     );
                 }
                 assert_eq!(
@@ -11230,6 +11233,7 @@ mod tests {
         let mut was = world.dwarves()[0].1;
         let home = was;
         let mut farthest = 0;
+        let mut headings = BTreeMap::new();
         let mut last = 0;
         while moves.len() < 400 {
             world.step();
@@ -11243,6 +11247,7 @@ mod tests {
             if now != was {
                 last = world.tick();
                 farthest = farthest.max((now.x - home.x).abs().max((now.y - home.y).abs()));
+                *headings.entry((now.x - was.x, now.y - was.y)).or_insert(0) += 1;
                 moves.push(world.tick());
                 was = now;
             }
@@ -11300,6 +11305,12 @@ mod tests {
         );
         // Amendment 1 (A3): the leash is wider than the walk-in box's 3 cells.
         assert!(farthest > 3, "he kept within {farthest} cells of home");
+        // Each cell of a stroll is a random pick: every heading carries at least one step in
+        // eight (measured 97-102 of 400 each; always the first candidate gave y 15 and 21).
+        for heading in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let taken = headings.get(&heading).copied().unwrap_or(0);
+            assert!(taken * 8 >= moves.len(), "headings {headings:?}");
+        }
     }
 
     // ---- 12.12 goals: a world with hand-placed items on a pile ----
@@ -11552,6 +11563,36 @@ mod tests {
         assert_eq!(arrival_waited(&mut world, id), None, "the walk ended");
         assert_eq!(world.dwarves()[1].1, start);
         assert_eq!(dwarf_home(&mut world, id), start);
+    }
+
+    // 13.11 Amendment 1: out of patience behind a dwarf who never moves (a lingerer, a napper),
+    // an arrival with a way round walks it to his destination instead of settling short. The
+    // destination is six cells past the blocker, so where he started is not near it.
+    #[test]
+    fn an_arrival_blocked_past_his_patience_walks_round_to_his_destination() {
+        let (mut world, start) = arrival_behind_a_fixed_blocker();
+        let blocker_at = world.dwarves()[0].1;
+        let to = Pos {
+            x: blocker_at.x + 6 * (blocker_at.x - start.x),
+            y: blocker_at.y + 6 * (blocker_at.y - start.y),
+            z: start.z,
+        };
+        assert!(
+            !super::near_arrival_target(to, start),
+            "the start is near {to:?}"
+        );
+        let arrival = dwarf_entity(&world, 1);
+        world.ecs.get_mut::<super::Arriving>(arrival).unwrap().to = to;
+        let id = super::Id(1);
+        while arrival_waited(&mut world, id).is_some() {
+            assert!(world.tick() < 2_000, "the arrival is still walking");
+            world.step();
+        }
+        let ended = world.dwarves()[1].1;
+        assert!(
+            super::near_arrival_target(to, ended),
+            "his walk ended at {ended:?}, short of {to:?} (started {start:?})"
+        );
     }
 
     // 13.8: `waited` is saved. A load that reset it would give the arrival a fresh patience.
