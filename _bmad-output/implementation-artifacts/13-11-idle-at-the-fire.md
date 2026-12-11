@@ -149,6 +149,15 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
     - The gui headless test shows each pose appear and go with the mirror flag.
 12. **The mutation table kills** (Task 8), and `python3 scripts/audit-mutations.py` exits 0.
 13. **The seat (FR66, standing AC 16, 17).** In a fresh game with no orders, Wolf watches the idle crew while it grows, and his judgement against "not boring when not actively doing anything" is recorded in his words. Numbers changed at the seat stay under the hard stop: two rounds, then back to Wolf. The gui frame rate is recorded beside 13.10's reading.
+14. **The crew spreads (Amendment 1, A1-A4).**
+    - A gatherer keeps his home and walks back to it after his stand; beyond `WANDER_LEASH` a wanderer walks home first (A1). simd's load validator refuses a walk home that has waited out `ARRIVAL_PATIENCE_TICKS`.
+    - Each arrival walks in to his own seeded home spot round the camp; the embark crew keeps its spawn homes (A2).
+    - The wander leash is `WANDER_LEASH` 8, split from the walk-in and fire goal box's `WANDER_RADIUS` 3 (A3).
+    - At most `FIRE_CAP` 8 dwarves walk to or stand by the fire, counting both (A4).
+15. **Each dwarf keeps his own tempo (runs 2-4).**
+    - A wanderer strolls `skewed` 2-25 cells (`STROLL_STEPS`) at the step pace, then lingers `skewed` 10-400 ticks (`LINGER_TICKS`), drawn per dwarf and per stroll from the seed.
+    - A stroll whose next cell is taken ends; it never waits in anyone's way. A job claimed mid-linger walks to its work at the step pace. A blocked arrival plans round the crowd before he settles short.
+16. **The amendment's rows kill.** Rows 27-36 of `mutations/13-11.sh` (one per decision above), the rows re-pointed by the amendment (13-11 rows 1, 5, 5b, 5c, 5d; 2.2's three wander rows; #74's "wander forgets the rule") are run, not only audited, and `audit-mutations.py` exits 0. AC 9's end lines and AC 10's bench delta are re-read on the kept code, and the full gate runs once on it.
 
 ## Tasks / Subtasks
 
@@ -199,8 +208,11 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 - [x] **Task 8: the mutation table (AC 12).** NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`, run saved to `13-11-signoff/`. At least one row each for: the ramp candidates; the x and y leash; the spawn home; the rest jitter; each share boundary of the choice; the `GATHER_RANGE` check; the patience end; the hold's end; the nap's end; rests never chaining; the job-holder reset; each validator arm; the save key; the bridge's `None` for a job holder; the tui `z`; the gui pose registration. Run `audit-mutations.py` before the first code commit: rows in older tables that anchor on `wander`'s step or the spawn stagger will need re-pointing (memory: `deleting-code-retires-rows-in-the-same-commit`).
 - [x] **Task 9: the seat card (AC 13).** NEW `13-11-signoff/vehicle-card.md` in 13.10's skeleton: the run in the seat's form; what to watch in a fresh game with no orders at fast4x (wanderers taking ramps, the ring at the fire, nappers, the crew growing); one question on "not boring", one on each pose, one on the tui look; the sitting in Wolf's words.
 - [x] **Task 10: the gate.** `RUST_TEST_THREADS=1 scripts/gate.sh`, once, at PR (memory: `gate-ooms-at-default-parallelism`).
+- [x] **Task 11: the amendment, built for the seat (AC 14, 15).** `ab5330b7` (A1-A4), `1732dfd9` (stroll and linger), `ecf00aca` (skewed lengths); re-pins with reasons beside each, recorded in Amendment 1 above. Card runs 2-4 sat.
+- [ ] **Task 12: the amendment's mutation rows (AC 16).** Rows 27-36, a refusal test for the walk home past its patience (none existed: row 33 would have survived), and the stroll test bounded as it runs and asserting A3 directly (row 34 hung it: `while moves.len() < 400` had no tick cap, and a stroll waiting in the way never moves again). Run the 13-11 table and the re-pointed older rows; save to `13-11-signoff/`.
+- [ ] **Task 13: the delta and the gate on the kept code (AC 16).** End lines main vs HEAD, `RUNS=5 scripts/tick-bench.sh main HEAD`, then `RUST_TEST_THREADS=1 scripts/gate.sh`, each saved to `13-11-signoff/` at its sha.
 
-## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- DRAFT, Wolf to rule
+## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- KEPT (run 4, 2026-12-09)
 
 **What the seat found.** Run 1 (`a19d5071`): "it's a big mass of dwarves together so hard to say who is doing and what and when"; "200 dwarves next to fireplace is too much"; and "now it has looked overall the same for a two or more stories and hard to see what happens unless digging or cutting trees". Wolf ruled (2026-12-07) that the fix goes into 13.11 as an amendment, and named the four changes below as "most likely all of them but need to think more". **Nothing is coded until Wolf rules A1-A5.**
 
@@ -250,7 +262,9 @@ New test `a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while` (replaces 
 
 Re-pinned, reasons beside each: the stroll test (ranges 1-25 cells and 20-410 ticks, plus a 2-cell and a 15+ stroll, a linger under 2 s and one over 29 s, over 400 moves); the busy crew's left mark (68,63,9) to none (all 25 clear, as on `main`); the cage sweep's islands none to (6,4,2), (11,4,4) (each a stone on three sides and a dwarf resting on the way out, a cage that opens), `UNFINISHED` to four (two slow, finished t4,003 and t7,474) and `UNFINISHED_LATE` none to (0,6,1) (#187's loop) and (6,4,1) (#182 mode ii). Rows 5 and 5b re-pointed, 5c and 5d new; NOT run.
 
-**Not yet done, owed once Wolf decides:** new ACs and tasks written into this story, sabotage runs of the three new tests and a re-run of the re-pointed rows, the tick bench, the full gate (the pixel guards read where dwarves stand), and the card's re-sit.
+**Run 4 (`0519b28a`), Wolf:** "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". **Kept**, A1-A4 and the stroll with skewed lengths; the lengths are tuned later (Q2's ruling stands). The A2 deviation (the embark crew keeps its homes by the fire) went through runs 2-4 with no word against it: it stays, recorded as kept at the seat, not as a separate ruling. ACs 14-16 and Tasks 11-13 below are the amendment's.
+
+**Amendment 1 kept at run 4 (2026-12-09).** Owed: Tasks 12-13 (mutation runs, the tick bench, the full gate), then review.
 
 ## Verification
 
@@ -431,3 +445,5 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-07 | Amendment 1 DRAFTED from the seat (spread the idle crew: A1 keep home after the fire, A2 scatter homes, A3 wider wander, A4 cap the fire, A5 gather range). Wolf: "most likely all of them but need to think more"; into 13.11, not a new story. Status back to in-progress until ruled and built. |
 | 2026-12-07 | Wolf: "ok well let's try those and then decide". Amendment 1 built as a seat trial `ab5330b7` (A1-A4; A5 kept; deviation: only arrivals get home spots, the embark crew stays by the fire). Fast gate green; full gate, mutation runs and ACs owed after Wolf decides. Card Run 2 added. |
 | 2026-12-07 | Run 2 sat by Wolf: "ok better.. but maybe one of the issues is that all dwarves are kind of in sync... they walk maybe 4s stop and continue and stop again .. so it doesn't look natural"; then "Same rhythm, each his own". Stroll and linger built as a trial in `1732dfd9` (fast gate green; sim-core and simd tests green, serve.rs included). Card Run 3 added. |
+| 2026-12-08 | Run 3 sat by Wolf: each his own tempo, but walks and stops "always as long time for all dwarves". Skewed lengths built as a trial in `ecf00aca` (fast gate green). Card Run 4 added. |
+| 2026-12-09 | Run 4 sat by Wolf: "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". Amendment 1 kept; ACs 14-16 and Tasks 11-13 written. Mutation rows 27-36 added, with a refusal test for a walk home past its patience, the stroll test bounded as it runs, and a direct A3 assert in it. |

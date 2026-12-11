@@ -244,3 +244,86 @@ old = '                crate::project::pose_idle_dwarf,\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, ''))
 PY
+
+# Rows 27-36: Amendment 1's decisions (A1-A4, the stroll's follow-ons), added after run 4 kept it.
+mutation "27 a walk to the fire moves his home (A1)" sim-core a_gatherer_keeps_his_home_and_walks_back_to_it <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        let keeps_home = !matches!(*idle, Idle::Wander { .. });\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        let keeps_home = false;\n'))
+PY
+
+mutation "28 beyond his leash he never walks home (A1)" sim-core a_gatherer_keeps_his_home_and_walks_back_to_it <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        if (here.x - home.x).abs() > WANDER_LEASH || (here.y - home.y).abs() > WANDER_LEASH {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        if false {\n'))
+PY
+
+mutation "29 an arrival walks in to the camp, not his home spot (A2)" sim-core arrivals_walk_in_to_homes_scattered_round_the_camp <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        let to = home_spot(seed, id, camp, &from_camp).unwrap_or(to);\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        let _ = (seed, id, &from_camp);\n'))
+PY
+
+mutation "30 the fire has no cap (A4)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                if roll >= 60 && gathering < FIRE_CAP {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                if roll >= 60 {\n'))
+PY
+
+mutation "31 the cap forgets those walking to the fire (A4)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. } | Idle::AtFire { .. }))\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        .filter(|(.., idle)| matches!(**idle, Idle::AtFire { .. }))\n'))
+PY
+
+mutation "32 a blocked arrival never plans round the crowd (Amendment 1)" sim-core every_arrival_ends_its_walk_near_its_destination <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                                            &round_the_crowd(&blocked, &occupied, here),\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                                            &blocked,\n'))
+PY
+
+mutation "33 the validator takes a walk home past its patience (A1)" simd a_walk_home_past_its_patience_save_is_logged_and_the_daemon_keeps_ticking <<'PY'
+import pathlib
+p = pathlib.Path('crates/simd/src/main.rs'); s = p.read_text()
+old = '                sim_core::Idle::ToHome { waited } if waited >= sim_core::ARRIVAL_PATIENCE_TICKS => {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                sim_core::Idle::ToHome { waited } if waited > u32::MAX - 1 => {\n'))
+PY
+
+# The stroll test bounds every stand as it goes: under this row it hung (no tick cap) until it did.
+mutation "34 a stroll waits in the way when its next cell is taken (Amendment 1)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                if let Idle::Stroll { until } = *idle\n                    && occupied.contains(&next)\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, old + '                    && false\n'))
+PY
+
+mutation "35 a job claimed mid-linger walks at the linger's pace (Amendment 1)" sim-core a_full_stockpile_parks_the_haul_job_until_a_free_tile_appears <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    wander.cooldown = wander.cooldown.min(STEP_REST_TICKS) - 1;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                    wander.cooldown -= 1;\n'))
+PY
+
+# A3 had only incidental killers (three measured bounds); the stroll test now asserts it directly.
+mutation "36 the wander leash is the walk-in box's 3 again (A3)" sim-core a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = 'const WANDER_LEASH: i32 = 8;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'const WANDER_LEASH: i32 = 3;\n'))
+PY

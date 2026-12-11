@@ -4526,6 +4526,20 @@ fn a_walk_to_the_fire_past_its_patience_save_is_logged_and_the_daemon_keeps_tick
     );
 }
 
+/// 13.11 Amendment 1 (A1): a walk home at the patience is refused, as a walk to the fire is.
+#[test]
+fn a_walk_home_past_its_patience_save_is_logged_and_the_daemon_keeps_ticking() {
+    let (mut state, walker) = gather_save();
+    state.dwarves[walker].idle = sim_core::Idle::ToHome {
+        waited: sim_core::ARRIVAL_PATIENCE_TICKS,
+    };
+    let id = state.dwarves[walker].id;
+    assert_save_is_rejected_without_stopping_ticks(
+        state,
+        &format!("save dwarf {id} waited 100 ticks on his walk home, not below the patience"),
+    );
+}
+
 /// 13.11 AC 7: a dwarf holding a job while napping is refused; the sim-written save with the job
 /// held loads (`the_live_load_takes_a_save_holding_a_meal_of_either_kind` is a job holder's).
 #[test]

@@ -127,3 +127,5 @@ here is fixed in this story; anything else goes to an issue.
 **2026-12-07, run 2 (the spread crew), branch at `b554e0cc`.** Wolf's words: "ok better.. but maybe one of the issues is that all dwarves are kind of in sync... they walk maybe 4s stop and continue and stop again .. so it doesn't look natural". On the rhythm: "Same rhythm, each his own". R1-R3 not answered one by one.
 
 **2026-12-08, run 3 (stroll and linger), branch at `94e06fe6`.** Wolf's words: "Well now they have their own tempo except walking and stopping takes always as long time for all dwarves so length for walking and waiting could be random and especially for walking sometimes much longer". S1: each his own tempo. S2/S3 not answered one by one.
+
+**2026-12-09, run 4 (walks and stops of any length), branch at `0519b28a`.** Wolf's words: "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". Kept; lengths tuning deferred.

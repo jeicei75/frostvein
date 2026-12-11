@@ -11228,10 +11228,21 @@ mod tests {
             super::Idle::Wander { until: u64::MAX };
         let mut moves = Vec::new();
         let mut was = world.dwarves()[0].1;
+        let home = was;
+        let mut farthest = 0;
+        let mut last = 0;
         while moves.len() < 400 {
             world.step();
+            // Checked as he goes, so a stroll that waits in someone's way fails here, not hangs.
+            assert!(
+                world.tick() - last <= 411,
+                "he stood still from tick {last} to {}: longer than any linger (410)",
+                world.tick()
+            );
             let now = world.dwarves()[0].1;
             if now != was {
+                last = world.tick();
+                farthest = farthest.max((now.x - home.x).abs().max((now.y - home.y).abs()));
                 moves.push(world.tick());
                 was = now;
             }
@@ -11287,6 +11298,8 @@ mod tests {
             lingers.iter().any(|g| *g < 30) && lingers.iter().any(|g| *g > 300),
             "lingers {lingers:?}"
         );
+        // Amendment 1 (A3): the leash is wider than the walk-in box's 3 cells.
+        assert!(farthest > 3, "he kept within {farthest} cells of home");
     }
 
     // ---- 12.12 goals: a world with hand-placed items on a pile ----
