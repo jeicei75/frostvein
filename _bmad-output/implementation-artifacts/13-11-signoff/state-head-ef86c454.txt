@@ -1,0 +1,26 @@
+bench big-pile run 1/1: ticks=5006 commands=47/47 mean=0.0411 p99=0.1928 max=1.022 over10=0 state=a6e3ddddecc4ad66
+bench big-pile end tick=5006 marks=9 items=37 zones=518 goals=0/4/1/0 done=dig:37,cut:0 stored=34 cells=37 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=653 gather=0 nap=0
+bench deep-pit run 1/1: ticks=3000 commands=5/5 mean=0.0252 p99=0.0824 max=5.227 over10=0 state=252e0d8bef251c7b
+bench deep-pit end tick=3000 marks=0 items=22 zones=22 goals=0/0/0/0 done=dig:0,cut:0 stored=22 cells=32 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=667 gather=0 nap=0
+bench dig-loop run 1/1: ticks=10000 commands=0/0 mean=0.0240 p99=0.0550 max=3.975 over10=0 state=d8c3341c8da9ac59
+bench dig-loop end tick=17640 marks=10 items=44 zones=21 goals=0/0/0/0 done=dig:2,cut:0 stored=21 cells=12 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=8577 gather=0 nap=1
+bench full-pile-crowd run 1/1: ticks=10006 commands=47/47 mean=0.0293 p99=0.0851 max=0.437 over10=0 state=bd543af77eebd547
+bench full-pile-crowd end tick=10006 marks=0 items=46 zones=4 goals=0/0/0/0 done=dig:46,cut:0 stored=4 cells=46 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=704 gather=0 nap=1
+bench idle-two-hundred run 1/1: ticks=3000 commands=0/0 mean=0.0900 p99=0.1838 max=0.331 over10=0 state=a73f7bf5bc3596b4
+bench idle-two-hundred end tick=3000 marks=0 items=0 zones=0 goals=0/0/0/0 done=dig:0,cut:0 stored=0 cells=0 crew=200 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=200 stillest=899 gather=8 nap=21
+bench plan-compact-piles run 1/1: ticks=10006 commands=55/55 mean=0.0457 p99=0.1851 max=5.190 over10=0 state=ad1c09b9b3e2aff3
+bench plan-compact-piles end tick=10006 marks=0 items=58 zones=203 goals=12/5/1/0 done=dig:46,cut:3 stored=46 cells=109 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=445 gather=0 nap=1
+bench plan-far-piles run 1/1: ticks=10006 commands=53/53 mean=0.0425 p99=0.1597 max=5.096 over10=0 state=42d30b4c2499b607
+bench plan-far-piles end tick=10006 marks=0 items=58 zones=90 goals=12/9/1/0 done=dig:46,cut:3 stored=57 cells=109 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=673 gather=0 nap=0
+bench plan-spread-piles run 1/1: ticks=10006 commands=55/55 mean=0.0479 p99=0.1909 max=5.552 over10=0 state=248f95bfe05a0f2d
+bench plan-spread-piles end tick=10006 marks=0 items=58 zones=203 goals=12/2/1/0 done=dig:46,cut:3 stored=40 cells=109 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=657 gather=1 nap=1
+bench plan run 1/1: ticks=10006 commands=50/50 mean=0.0402 p99=0.1374 max=5.365 over10=0 state=a48e5fe813afe227
+bench plan end tick=10006 marks=0 items=58 zones=78 goals=12/9/1/0 done=dig:46,cut:3 stored=57 cells=109 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=673 gather=0 nap=0
+bench seat-slow run 1/1: ticks=3000 commands=0/0 mean=0.0721 p99=0.2085 max=0.818 over10=0 state=eb3179c5216ba160
+bench seat-slow end tick=56759 marks=1 items=129 zones=222 goals=38/11/1/0 done=dig:0,cut:0 stored=123 cells=0 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=2975 gather=1 nap=0
+bench stuck-tunnel run 1/1: ticks=10000 commands=0/0 mean=0.0271 p99=0.0863 max=0.379 over10=0 state=73d8b59cfb5e5aee
+bench stuck-tunnel end tick=28082 marks=0 items=60 zones=89 goals=38/4/1/0 done=dig:3,cut:0 stored=60 cells=3 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=706 gather=2 nap=0
+bench they-keep-coming run 1/1: ticks=21000 commands=0/0 mean=0.1076 p99=0.3672 max=38.442 over10=24 state=f1f5b8c35d40fcd2
+bench they-keep-coming end tick=21000 marks=0 items=0 zones=0 goals=0/0/0/0 done=dig:0,cut:0 stored=0 cells=0 crew=200 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=200 stillest=730 gather=8 nap=13
+bench two-hundred-on-256 run 1/1: ticks=2500 commands=1810/1810 mean=5.1395 p99=33.2563 max=49.685 over10=385 state=58ad89457d0823b0
+bench two-hundred-on-256 end tick=2500 marks=1441 items=650 zones=1800 goals=28/0/0/22 done=dig:272,cut:86 stored=54 cells=2106 crew=200 arriving=0 foraged=32 food=22 eaten=34 hungry=11 miserable=0 moved=200 stillest=355 gather=0 nap=0

@@ -489,11 +489,14 @@ fn bloom_lifts_the_camp_halo_without_brightening_open_snow() {
     // One daemon per capture: the camp window is where the lantern-carrying dwarves walk, so a
     // shared daemon's later freeze tick lands them somewhere else and the delta measures that
     // instead of bloom. This is issue #105's mechanism, one level down.
-    let (on, width, _height) = Daemon::spawn().capture(
+    // 13.11 Amendment 1: the crew is held still, as the DoF guard's is (Wolf, 2026-12-07). The
+    // strolls and the wider leash walked lanterns out of `CAMP` by the freeze: the median rise
+    // read 5 unheld, 7 held (mean rise 4.10 and 4.06, both over its bar either way).
+    let (on, width, _height) = Daemon::spawn_with_the_crew_held().capture(
         "bloom-on",
         &["--static-world", "--lights-steady", "--subdiv", "4"],
     );
-    let (off, _width, _height) = Daemon::spawn().capture(
+    let (off, _width, _height) = Daemon::spawn_with_the_crew_held().capture(
         "bloom-off",
         &[
             "--static-world",
@@ -820,13 +823,18 @@ fn select_frames_a_different_dwarf_per_id_and_wears_his_own_colour() {
     /// 13.11 re-pin (was (614,304,646,332) and (592,266,628,300)): idle dwarves now stand
     /// elsewhere when the world freezes, and both selected dwarves are framed from behind in the
     /// same pose, so one skirt window serves both; the old dwarf-2 window fell on his pack.
-    const TUNIC_A: (usize, usize, usize, usize) = (640, 314, 656, 330);
-    const TUNIC_B: (usize, usize, usize, usize) = TUNIC_A;
+    /// 13.11 Amendment 1 re-pin (was (640,314,656,330) for both): the strolls moved both dwarves
+    /// off it (margins 0.017 / -0.001 held, -0.003 / -0.0004 unheld). The crew is now held, so
+    /// idle tuning no longer moves these windows: dwarf 0 faces the camera (his purple shoulder),
+    /// dwarf 2 shows his back (red, below the shoulders). One shared window peaked at 0.026.
+    const TUNIC_A: (usize, usize, usize, usize) = (610, 264, 626, 280);
+    const TUNIC_B: (usize, usize, usize, usize) = (606, 290, 622, 306);
     /// Chromaticity margin by which each tunic window must lie nearer its own table colour than
     /// the OTHER dwarf's window does (the relative rule; see the doc comment above).
     /// Measured 0.040 / 0.077 on the shipped tunics; with every dwarf painted red, dwarf 0 reads
     /// 0.020. The floor sits between. 13.11, in the new window: shipped 0.044 / 0.049, every
-    /// tunic painted red -0.003 / -0.007 (a scratch build of the sabotage).
+    /// tunic painted red -0.003 / -0.007 (a scratch build of the sabotage). Amendment 1, crew
+    /// held, the windows above: shipped 0.039 / 0.056, every tunic painted red 0.005 / -0.0005.
     const TUNIC_MARGIN_FLOOR: f32 = 0.03;
     /// Mean per-channel change the centre window must show between the two selections.
     const WINDOW_CHANGE_FLOOR: f32 = 5.0;
@@ -846,10 +854,10 @@ fn select_frames_a_different_dwarf_per_id_and_wears_his_own_colour() {
             id,
         ]
     };
-    let daemon_a = Daemon::spawn();
+    let daemon_a = Daemon::spawn_with_the_crew_held();
     let colour_a = daemon_a.dwarf_colour(0);
     let (a, width, _) = daemon_a.capture("select-a", &flags("0"));
-    let daemon_b = Daemon::spawn();
+    let daemon_b = Daemon::spawn_with_the_crew_held();
     let colour_b = daemon_b.dwarf_colour(2);
     let (b, _, _) = daemon_b.capture("select-b", &flags("2"));
     assert_ne!(

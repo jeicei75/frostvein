@@ -1,0 +1,54 @@
+frostvein gate
+  cargo fmt --check           ok  1s
+  cargo clippy -D warnings    ok  1s
+  cargo test                  ok  711s
+  cargo test (release real-work scenario)ok  31s
+  cargo test (pixel guards)   FAILED  1412s
+test a_capture_failure_names_the_framing_the_live_rig_was_actually_at ... ok
+test a_miner_logs_dig_and_a_hauler_logs_carry_from_a_real_daemon ... ok
+test a_selected_dwarf_at_the_closest_zoom_is_sharp_with_dof_on ... ok
+test a_trade_set_from_the_gui_comes_back_on_the_wire ... ok
+test ambient_occlusion_darkens_terrace_creases_and_msaa_cannot_silently_disable_it ... ok
+test bloom_lifts_the_camp_halo_without_brightening_open_snow ... FAILED
+test dof_keeps_depth_separation_at_distance_40 ... ok
+test dof_softens_the_far_ridge_while_retaining_camp_focus_and_stars ... ok
+test expect_haul_fails_a_world_with_no_stone_on_a_stockpile ... ok
+test haze_lifts_and_softens_the_far_valley_without_swallowing_the_sky ... ok
+test night_turns_into_day_on_the_rendered_frame ... ok
+test select_frames_a_different_dwarf_per_id_and_wears_his_own_colour ... FAILED
+test switching_every_light_off_darkens_the_frame_and_leaves_no_emitter_glowing ... ok
+test the_dwarf_startup_line_reports_what_was_actually_drawn ... ok
+test the_perf_log_names_the_run_that_produced_it ... ok
+test the_startup_line_reports_the_resolved_asset_source ... ok
+
+failures:
+
+---- bloom_lifts_the_camp_halo_without_brightening_open_snow stdout ----
+AC4 pixel guard (Rec.601): camp median bloom-on=86 bloom-off=81 rise=5; camp mean bloom-on=107.520 bloom-off=103.416 rise=4.104
+
+thread 'bloom_lifts_the_camp_halo_without_brightening_open_snow' (118207) panicked at crates/gui/tests/pixel_guard.rs:519:5:
+bloom must lift the camp halo: median rose 5 (on=86, off=81), below the 6 floor. Bloom is not reaching the camera, or the post-process stack is being skipped.
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- select_frames_a_different_dwarf_per_id_and_wears_his_own_colour stdout ----
+--select guard: window change 23.376; dwarf 0 (purple) chromaticity [0.38949353, 0.31594577, 0.29456067] margin -0.0030; dwarf 2 (red) [0.389178, 0.31398243, 0.29683957] margin -0.0004
+
+thread 'select_frames_a_different_dwarf_per_id_and_wears_his_own_colour' (120589) panicked at crates/gui/tests/pixel_guard.rs:881:5:
+dwarf 0's tunic (purple) is not nearer purple than dwarf 2's is: margin -0.0030
+
+
+failures:
+    bloom_lifts_the_camp_halo_without_brightening_open_snow
+    select_frames_a_different_dwarf_per_id_and_wears_his_own_colour
+
+test result: FAILED. 15 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1396.44s
+
+error: test failed, to rerun pass `-p gui --test pixel_guard`
+  tui has no sim-core edge                ok
+  client-core has no sim-core edge        ok
+  gui has no sim-core edge                ok
+  metrics ledger tests        ok  0s
+  bench tests                 ok  20s
+  mutation tables still apply ok  16s
+reaped 1 stale build artifacts from target (0.0 GB)
+GATE RED  2193s
