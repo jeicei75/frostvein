@@ -1,0 +1,35 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 2 the x leash is gone ===
+thread 'tests::dwarves_stay_standable_and_near_home' (82924) panicked at crates/sim-core/src/lib.rs:9946:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.03s
+
+=== 3 the y leash is gone ===
+thread 'tests::dwarves_stay_standable_and_near_home' (83704) panicked at crates/sim-core/src/lib.rs:9946:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.02s
+
+=== 32 a blocked arrival settles short, never trying a way round (Amendment 1) ===
+thread 'tests::an_arrival_blocked_past_his_patience_walks_round_to_his_destination' (84595) panicked at crates/sim-core/src/lib.rs:11592:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.01s
+
+=== 36 the wander leash is the walk-in box's 3 again (A3) ===
+thread 'tests::a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while' (85418) panicked at crates/sim-core/src/lib.rs:11307:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.37s
+
+=== wander choice is constant candidate zero ===
+thread 'tests::a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while' (86389) panicked at crates/sim-core/src/lib.rs:11312:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.32s
+
+=== wander leash widens from eight to sixteen ===
+thread 'tests::dwarves_stay_standable_and_near_home' (87418) panicked at crates/sim-core/src/lib.rs:9946:21:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.02s
+
+================ MUTATION RESULTS ================
+2 the x leash is gone                                        KILLED
+3 the y leash is gone                                        KILLED
+32 a blocked arrival settles short, never trying a way round (Amendment 1) KILLED
+36 the wander leash is the walk-in box's 3 again (A3)        KILLED
+wander choice is constant candidate zero                     KILLED
+wander leash widens from eight to sixteen                    KILLED
+
+All mutations killed.
