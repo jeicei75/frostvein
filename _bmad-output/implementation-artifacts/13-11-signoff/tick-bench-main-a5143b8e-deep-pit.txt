@@ -1,0 +1,10 @@
+building 91a5841042ecb9854af4cc99ab672ced271e9354 ...
+building a5143b8e7b0a82a9a47d264b017ceccd453c85d3 ...
+building control (91a5841042ecb9854af4cc99ab672ced271e9354) ...
+base 91a5841042ecb9854af4cc99ab672ced271e9354
+head a5143b8e7b0a82a9a47d264b017ceccd453c85d3
+control: base again, functions shuffled (--shuffle-sections=*=1)
+runs 5 per build, interleaved; load before: 3.70, 3.88, 5.85
+scenario                  base_ms    head_ms    delta  control base_floor head_floor  ctl_floor  state  verdict
+deep-pit                   0.0290     0.0252   -13.1%    -4.1%      10.7%       5.9%       8.6%  differ BEYOND FLOOR
+load after: 3.70, 3.88, 5.85

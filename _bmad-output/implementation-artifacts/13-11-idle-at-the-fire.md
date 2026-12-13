@@ -469,6 +469,32 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - **Full gate at `f662a51b`: GREEN** (`gate-full-f662a51b.txt`, 2,199 s, `RUST_TEST_THREADS=1`).
 - **Fast-tier catches:** a lost newline in `main.rs` (fmt), and clippy's `needless_range_loop` in the rest-chain test.
 
+#### Review patch pass (2026-12-12/13, claude-opus-5-5, P1-P13)
+
+- **Mutation run at `2c7ae9da`** (`mutate-13-11-2c7ae9da.txt`, `mutate-rerun-2c7ae9da.txt`): 52 of 54 rows of the 13-11 table killed, and 13 of 16 re-run rows (`prototypes/rerun-rows-review.sh`). Five survived. Each test had lost its premise once the crew walks out to home spots (P13), or never reached the branch:
+  - 13-11 #35 (linger cap): the stockpile test's hauler was no longer mid-linger. New `a_job_taken_mid_linger_walks_at_the_step_pace`: first step on tick 11, a step's rest plus the planning tick; the linger would be 400.
+  - 13-11 #42 (P1 re-plan tick): the crowd test never reaches the re-plan arm. New `a_re_planned_walk_to_the_fire_reads_walking`.
+  - 13-10 #52: on his home spot, a miserable dwarf freed of the rule still never moved, because P2 drops each walk home he plans. The test now homes the crew where it stands.
+  - 3-2 "wander moves a dwarf holding a job": on the claim tick, its dwarf was resting between steps of his walk out, so no step could come either way. New `a_walk_to_work_takes_one_step_per_step_rest`: steps at 34/45/56/67/78, so a rest plus the step tick each.
+  - #74 "wander forgets the rule": nobody strayed near a fire once homes moved out. `a_dwarf_never_stands_in_a_fire` homes the crew where it stands.
+  - All five KILLED at `a5143b8e` (`mutate-survivors-a5143b8e.txt`, `prototypes/rerun-survivors.sh`).
+- **`deep-pit` refused its last channel** at t1644 (on HEAD; `tick-bench-main-2c7ae9da.txt` FAILED row). That level now opens at t1658, so the mark moves to 1658 (bisected; 1644 to 1657 refused). `main` takes the file as edited.
+- **End lines at `a5143b8e`** (`state-head-a5143b8e.txt`):
+  - `idle-two-hundred`: `moved=200 stillest=707 gather=8 nap=12`.
+  - `they-keep-coming`: `moved=200 stillest=711 gather=8 nap=17`.
+  - `two-hundred-on-256`: `done=dig:291,cut:93 stored=52 cells=2265 foraged=32 food=23 eaten=34 hungry=11 moved=200`. Digs, cuts and cells are now above `main`'s 275/90/2194; stored stays below it (52 against 60).
+  - AC 9: at `ef86c454` every work figure had fallen below `main`: cells 2194 to 2106 (−4%), stored 60 to 54. Neither drop is traced to a mechanism. Seeded home spots moved where the crew stands when it claims, and the work changed with it.
+  - `deep-pit` takes all five commands and ends `marks=0`.
+- **Bench** (`tick-bench-main-2c7ae9da.txt`, `RUNS=5`, `91a58410` vs `2c7ae9da`; the sim code is the same as `a5143b8e`; `deep-pit` re-benched at `a5143b8e` as `tick-bench-main-a5143b8e-deep-pit.txt`):
+  - `two-hundred-on-256`: 5.17 to 5.35 ms, +3.3% BEYOND FLOOR (was +2.0%), far under NFR12's 25 ms.
+  - `they-keep-coming`: +8.6% (was +7.6%).
+  - **`idle-two-hundred`: 0.054 to 0.129 ms, +141% (was +70%).** Still under Q7's 2 ms line. Re-benched: +140.0% (`tick-bench-main-a5143b8e-confirm.txt`).
+  - **`big-pile`: +10.6% BEYOND FLOOR, new; re-benched +9.6%.** It was within floor at `ef86c454` (+3.0%).
+  - `deep-pit`: −13.1%, with its last mark re-timed. The two rows that grew are for Wolf: D3 accepted their size at `ef86c454`. Not traced. The candidates are longer walks out to home spots and P11's round-the-crowd re-plan.
+  - Everything else is within floor.
+- **P6:** `IDLE_STILL_BOUND`'s comment carries 899 (`ef86c454`) and 707 (`a5143b8e`). The 256² doc in `bench.rs` carries both readings. `CROWD_FREE_BOUND` was re-pinned with P13 (913 measured).
+- **Found, not fixed (pre-existing):** a channel over a cell already dug out is never finished. Its mark stays (still there at t1,500) and nobody claims it. Seen while re-pinning `a_dig_the_sim_drops_without_work_is_not_counted_as_done`, whose dig mark now lands a tick after the channel.
+
 ### Completion Notes List
 
 - **Sim (Tasks 1-2).**
@@ -501,7 +527,8 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - `crates/gui/src/appearance.rs`, `crates/gui/src/project.rs`, `crates/gui/src/ingest.rs`, `crates/gui/src/capture.rs`, `crates/gui/tests/headless.rs`, `crates/gui/tests/capture.rs`, `crates/gui/tests/pixel_guard.rs`
 - NEW `scenarios/idle-two-hundred.json`; `scenarios/saves/{12-11-dig-loop-patched,12-12-seat-loop,12-12-seat-slow,no-food}.save`
 - NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-8,13-10}.sh`
-- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`
+- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`; review patch pass: `mutate-13-11-2c7ae9da.txt`, `mutate-rerun-2c7ae9da.txt`, `mutate-survivors-a5143b8e.txt`, `state-head-2c7ae9da.txt`, `state-head-a5143b8e.txt`, `tick-bench-main-2c7ae9da.txt`, `tick-bench-main-a5143b8e-deep-pit.txt`, `tick-bench-main-a5143b8e-confirm.txt`, `prototypes/rerun-rows-review.sh`, `prototypes/rerun-survivors.sh`
+- `scenarios/deep-pit.json` (last mark re-timed, review patch pass)
 - `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`
 
 ## Change Log
@@ -521,3 +548,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-11 | Tasks 12-13: mutation runs (five survivors traced and pinned, `d467380f`; all killed), end lines and bench at `ef86c454`; full gate RED on the bloom and select guards (idle dwarves at the freeze), both now hold the crew, select re-read per dwarf (`86651cb7`). Full gate GREEN at `86651cb7`. Status → review. |
 | 2026-12-11 | Code review round 1 (four layers, all completed): 5 decisions, 10 patches, 4 deferred, 3 dismissed. |
 | 2026-12-12 | Wolf ruled D1 1, D2 1, D3 1, D4 2, D5 1 (P11-P13 added). Patches left as action items for a fresh-session patch pass. Status → in-progress. |
+| 2026-12-13 | Review patch pass (claude-opus-5-5): P1-P13 landed (`f7879b01`..`a5143b8e`). Mutation rows 37-54 added. Five rows P13 left surviving pinned again, so every row is killed. `deep-pit`'s last mark re-timed. `idle-two-hundred` (+141%) and `big-pile` (+10%) grew beyond the floor since D3, for Wolf. |

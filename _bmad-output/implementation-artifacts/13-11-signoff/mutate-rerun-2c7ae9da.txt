@@ -1,0 +1,92 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 11 the patience limit is gone: an arrival waits forever behind a blocker ===
+thread 'tests::an_arrival_gives_up_after_waiting_the_patience_limit_behind_a_blocker' (131816) panicked at crates/sim-core/src/lib.rs:11882:9:
+assertion `left == right` failed: the walk ended
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.02s
+
+=== 52 a miserable dwarf with no job wanders (seat AC 13) ===
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 141 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.00s
+
+=== wander moves a dwarf holding a job ===
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.00s
+
+=== dwarf wander homes return to the camp ===
+thread 'two_hundred_idle_dwarves_all_move_and_none_in_lockstep' (134441) panicked at crates/sim-core/tests/scenario.rs:7621:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 3.20s
+
+=== tui never draws the roster ===
+thread 'the_roster_row_names_each_dwarf_in_his_colour_and_follows_an_identity_swap' (135394) panicked at crates/tui/tests/client.rs:1880:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.50s
+
+=== named tui dwarf drawn as the emoji-capable smiley ===
+thread 'view::tests::a_named_dwarf_is_drawn_in_his_tunic_colour_and_a_nameless_one_in_his_job_colour' (136464) panicked at crates/tui/src/view.rs:1774:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+=== wander cooldown never resets ===
+thread 'tests::a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while' (137394) panicked at crates/sim-core/src/lib.rs:11586:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.27s
+
+=== wander forgets the rule, job routing keeps it ===
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.02s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.00s
+
+=== 4 the idle blocker's home is not moved (AC 1, Q1 a) ===
+thread 'tests::a_held_dwarf_swaps_only_after_the_wait' (139162) panicked at crates/sim-core/src/lib.rs:10556:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.01s
+
+=== wander choice is constant candidate zero ===
+thread 'tests::a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while' (139989) panicked at crates/sim-core/src/lib.rs:11631:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 140 filtered out; finished in 0.30s
+
+=== 36 a miserable dwarf keeps his tunic (AC 7, Q6) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (141005) panicked at crates/tui/src/view.rs:1621:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+=== 38 the roster names no need (AC 7, Q6) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (142040) panicked at crates/tui/src/view.rs:1630:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+=== 48 the counts come before a refusal (review D2) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (143062) panicked at crates/tui/src/view.rs:1655:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+=== 51 the counts show only while someone is hungry (review round 2, Wolf (b)) ===
+thread 'view::tests::a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs' (144071) panicked at crates/tui/src/view.rs:1669:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 0.00s
+
+=== 15 done= counts a mark the sim drops without its work ===
+thread 'a_dig_the_sim_drops_without_work_is_not_counted_as_done' (145511) panicked at crates/simd/tests/bench.rs:299:5:
+assertion `left == right` failed: the dropped dig is not done: bench one-dig end tick=400 marks=0 items=1 zones=0 goals=0/0/0/0 done=dig:1,cut:0 stored=0 cells=2 crew=5 arriving=0 foraged=0 food=0 eaten=0 hungry=0 miserable=0 moved=5 stillest=110 gather=0 nap=0
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.29s
+
+=== load accepts an out-of-bounds dwarf home ===
+thread 'out_of_bounds_dwarf_home_is_logged_and_the_daemon_keeps_ticking' (146888) panicked at crates/simd/tests/serve.rs:1208:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 114 filtered out; finished in 1.08s
+
+================ MUTATION RESULTS ================
+11 the patience limit is gone: an arrival waits forever behind a blocker KILLED
+52 a miserable dwarf with no job wanders (seat AC 13)        SURVIVED
+wander moves a dwarf holding a job                           SURVIVED
+dwarf wander homes return to the camp                        KILLED
+tui never draws the roster                                   KILLED
+named tui dwarf drawn as the emoji-capable smiley            KILLED
+wander cooldown never resets                                 KILLED
+wander forgets the rule, job routing keeps it                SURVIVED
+4 the idle blocker's home is not moved (AC 1, Q1 a)          KILLED
+wander choice is constant candidate zero                     KILLED
+36 a miserable dwarf keeps his tunic (AC 7, Q6)              KILLED
+38 the roster names no need (AC 7, Q6)                       KILLED
+48 the counts come before a refusal (review D2)              KILLED
+51 the counts show only while someone is hungry (review round 2, Wolf (b)) KILLED
+15 done= counts a mark the sim drops without its work        KILLED
+load accepts an out-of-bounds dwarf home                     KILLED
+
+3 mutation(s) did not KILL. SURVIVED = the test is not pinning what it claims.
+NO-COMPILE / NO-COLLECT / APPLY-FAILED = the sabotage itself is broken and pins nothing; fix it.

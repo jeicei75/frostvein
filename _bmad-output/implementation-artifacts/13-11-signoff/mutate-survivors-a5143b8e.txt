@@ -1,0 +1,32 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 35 a job claimed mid-linger walks at the linger's pace (Amendment 1) ===
+thread 'tests::a_job_taken_mid_linger_walks_at_the_step_pace' (170614) panicked at crates/sim-core/src/lib.rs:6357:9:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 143 filtered out; finished in 0.02s
+
+=== 42 a re-planned walk to the fire keeps a stale state (review P1) ===
+thread 'tests::a_re_planned_walk_to_the_fire_reads_walking' (171370) panicked at crates/sim-core/src/lib.rs:11033:9:
+assertion `left == right` failed
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 143 filtered out; finished in 0.02s
+
+=== 52 a miserable dwarf with no job wanders (seat AC 13) ===
+thread 'a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders' (172245) panicked at crates/sim-core/tests/scenario.rs:6964:5:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out; finished in 0.03s
+
+=== wander moves a dwarf holding a job ===
+thread 'tests::a_walk_to_work_takes_one_step_per_step_rest' (173047) panicked at crates/sim-core/src/lib.rs:6402:13:
+assertion `left == right` failed: steps to the work on ticks [37, 42, 48, 53, 59, 70, 76, 86, 92, 97, 103, 108, 114, 125, 130, 141, 147, 152, 158, 163, 169, 174, 180, 185, 191, 196, 202, 207, 213, 218, 224, 229, 235, 240, 246]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 143 filtered out; finished in 0.02s
+
+=== wander forgets the rule, job routing keeps it ===
+thread 'tests::a_dwarf_never_stands_in_a_fire' (173921) panicked at crates/sim-core/src/lib.rs:10033:17:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 143 filtered out; finished in 0.01s
+
+================ MUTATION RESULTS ================
+35 a job claimed mid-linger walks at the linger's pace (Amendment 1) KILLED
+42 a re-planned walk to the fire keeps a stale state (review P1) KILLED
+52 a miserable dwarf with no job wanders (seat AC 13)        KILLED
+wander moves a dwarf holding a job                           KILLED
+wander forgets the rule, job routing keeps it                KILLED
+
+All mutations killed.

@@ -1,0 +1,23 @@
+building 91a5841042ecb9854af4cc99ab672ced271e9354 ...
+building 2c7ae9da06e3d7fbb2e695a25b2a30c1f2b26732 ...
+building control (91a5841042ecb9854af4cc99ab672ced271e9354) ...
+base 91a5841042ecb9854af4cc99ab672ced271e9354
+head 2c7ae9da06e3d7fbb2e695a25b2a30c1f2b26732
+control: base again, functions shuffled (--shuffle-sections=*=1)
+runs 5 per build, interleaved; load before: 6.26, 19.16, 17.12
+scenario                  base_ms    head_ms    delta  control base_floor head_floor  ctl_floor  state  verdict
+big-pile                   0.0389     0.0430   +10.6%    +0.7%       2.6%       4.6%       2.6%  differ BEYOND FLOOR
+deep-pit               FAILED on head: scenario deep-pit: the sim refused Designate { kind: Channel, rect: Rect { min: [64, 62, 6], max: [65, 63, 6] } } at tick 1644: Designate { kind: Channel, rect: Rect { min: [64, 62, 6], max: [65, 63, 6] } }
+dig-loop                   0.0223     0.0230    +3.2%    +1.6%       3.1%       3.0%       3.5%  differ within floor
+full-pile-crowd            0.0298     0.0303    +1.7%    +1.1%       5.7%       3.0%       3.6%  differ within floor
+idle-two-hundred           0.0536     0.1290  +140.9%    -3.2%      11.9%       8.9%      10.2%  differ BEYOND FLOOR
+plan-compact-piles         0.0452     0.0457    +1.2%    +0.3%       1.5%       3.7%       2.2%  differ within floor
+plan-far-piles             0.0410     0.0406    -0.8%    +1.4%       3.7%       4.4%      11.3%  differ within floor
+plan-spread-piles          0.0455     0.0477    +4.8%    +2.4%       4.6%       8.0%       1.3%  differ within floor
+plan                       0.0401     0.0404    +0.8%    -1.4%       3.5%       2.2%       3.3%  differ within floor
+seat-slow                  0.0705     0.0713    +1.1%    +3.7%       4.0%       2.9%       4.5%  differ within floor
+stuck-tunnel               0.0261     0.0271    +3.7%    +1.9%       6.1%       3.7%       3.8%  differ within floor
+they-keep-coming           0.1020     0.1108    +8.6%    +0.4%       1.8%       2.2%       3.1%  differ BEYOND FLOOR
+two-hundred-on-256         5.1739     5.3472    +3.3%    -0.4%       1.8%       3.0%       3.0%  differ BEYOND FLOOR
+load after: 1.56, 6.71, 12.03
+tick-bench: 1 of 13 scenarios could not be measured (FAILED rows)

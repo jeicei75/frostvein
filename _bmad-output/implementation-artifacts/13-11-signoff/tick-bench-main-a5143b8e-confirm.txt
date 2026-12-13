@@ -1,0 +1,6 @@
+# RUNS=5 scripts/tick-bench.sh main HEAD scenarios/big-pile.json scenarios/idle-two-hundred.json (HEAD a5143b8e)
+runs 5 per build, interleaved; load before: 4.05, 3.73, 5.54
+scenario                  base_ms    head_ms    delta  control base_floor head_floor  ctl_floor  state  verdict
+big-pile                   0.0401     0.0440    +9.6%    -0.8%       6.5%       2.5%       2.0%  differ BEYOND FLOOR
+idle-two-hundred           0.0538     0.1291  +140.0%    -1.7%       2.4%       2.2%       5.1%  differ BEYOND FLOOR
+load after: 3.37, 3.59, 5.46

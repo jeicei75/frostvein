@@ -7584,7 +7584,8 @@ fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
     // 13.11 review P13 re-pin (was 1,000): the crew's first stretch is walks out to home spots,
     // which are not wander steps. By probe 78 dwarves had 10 wander steps by t1,000, 195 by t2,000.
     const LOCKSTEP_TICKS: u64 = 2_000;
-    // Measured 635 (a walk, a hold and a nap back to back); the margin is about half again.
+    // Measured 635 at dev (a walk, a hold and a nap back to back). 13.11 review P6: 899 after
+    // Amendment 1 (`ef86c454`, 11% under the bound), 707 after the review patches (`a5143b8e`).
     const IDLE_STILL_BOUND: u64 = 1_000;
     let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
     let crew = world.dwarves().len();

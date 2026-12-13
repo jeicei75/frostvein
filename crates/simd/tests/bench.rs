@@ -382,6 +382,11 @@ fn stored_counts_one_item_per_zone_tile_as_the_sim_does() {
 /// 13.11 (`3d385251`) reads `done=dig:277,cut:90 stored=52 cells=2172 foraged=31 food=23
 /// eaten=33 hungry=12 miserable=0 moved=200`: an idle dwarf now walks off, gathers or naps
 /// between jobs, so dwarves stand elsewhere when they claim and the work lands in another order.
+/// After Amendment 1 (`ef86c454`) every work figure fell: `done=dig:272,cut:86 stored=54
+/// cells=2106` (cells -4% on `main`'s 2194, stored 60 to 54); the cause was not traced. After the
+/// review patches (`a5143b8e`, every home a spot round the camp) it reads `done=dig:291,cut:93
+/// stored=52 cells=2265 foraged=32 food=23 eaten=34 hungry=11 miserable=0 moved=200`: digs, cuts
+/// and cells above `main`, stored still below it.
 #[test]
 #[ignore = "release: steps 256² crew 200 for 2500 ticks"]
 fn the_two_hundred_on_256_scenario_does_real_work() {
