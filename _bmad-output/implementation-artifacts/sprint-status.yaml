@@ -2925,6 +2925,8 @@ development_status:
   # TASK 0 RULED 2026-12-07 (Wolf): Q1-Q7 all (a), timing tuned later. Implementer claude-opus-5-5.
   # 13.11 carries #227 too (13.6 run 2, Wolf 2026-11-01): idle dwarves never move from crew ~50 up (wander home = camp,
   # 2026-12-11: Amendment 1 KEPT at run 4 (Wolf). Mutations all killed, full gate GREEN at 86651cb7. -> review.
+  # 2026-12-13: review round 1 patch pass P1-P13 landed (f7879b01..7833c713); every mutation row killed; full gate
+  # GREEN at 7833c713. Stays in-progress: AC 13 + D5 seat sitting owed; round-2 review next.
   # WANDER_RADIUS 3); re-take 13.6's AC 8 NFR12 baseline once idle dwarves wander.
   13-12-fires-burn-wood: backlog
   13-13-the-cold: backlog
