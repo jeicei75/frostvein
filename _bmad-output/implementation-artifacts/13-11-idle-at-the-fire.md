@@ -473,10 +473,10 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 
 - **Sim (Tasks 1-2).**
   - Wander's step draws from `astar_neighbours`, so it takes ramps (#186). It keeps the x/y leash to `home` and the `occupied` filter.
-  - `home` is each dwarf's spawn cell (#227).
-  - A step rests `WANDER_REST_TICKS` plus `idle_choice(..) / 100 % WANDER_PAUSE_TICKS`, only after a real step: a dwarf with nowhere to go looks again at the old pace, so one asked out of a worker's way is not delayed (the dead-end miner test caught a version that always added it).
-  - `pub enum Idle { Wander, ToFire, AtFire, Nap }` is on every dwarf. The choice is `idle_choice % 100` (nap from 85, gather from 60). Gathering takes the nearest campfire within `GATHER_RANGE` and walks to `goal_box`, the arrival's goal set (now one helper for both).
-  - A gatherer shares the arrival's patience count; out of patience, at path end or on a blocked route, it holds (`end_gather_walk`). A rest always ends in a full wander spell.
+  - Each dwarf's home is a seeded spot 10-40 cells round the camp (`home_spot`, Amendment 1 A2; the embark crew too since review P13). The spawn cell is home only on a world with no room for that ring, which is what fixed #227 at dev time (homed on the camp, from crew 100 up no idle dwarf moved). *(Corrected in the review patch pass: this note read "home is each dwarf's spawn cell", true only before Amendment 1.)*
+  - A wanderer strolls `STROLL_STEPS` cells inside his `WANDER_LEASH` of 8, then lingers `LINGER_TICKS`, both drawn skewed (Amendment 1, runs 2-3). Beyond the leash he walks home first (`Idle::ToHome`). A dwarf with nowhere to go looks again at the step pace, so one asked out of a worker's way is not delayed. *(Corrected: this note described the removed `WANDER_PAUSE_TICKS`.)*
+  - `pub enum Idle { Wander, ToFire, AtFire, Nap, ToHome, Stroll }` is on every dwarf. The choice is `idle_choice % 100` (nap from 85, gather from 60, while fewer than `FIRE_CAP` 8 gather). Gathering takes the nearest campfire within `GATHER_RANGE` and walks to `goal_box`, the arrival's goal set (one helper for both).
+  - A gatherer shares the arrival's patience count. Out of patience, he plans round the dwarves in his way and holds where he stands only with no way round (review D1/P11); at path end or on a blocked route he holds (`end_gather_walk`). A rest always ends in a full wander spell.
   - A job holder, an arrival and a miserable dwarf are reset to a fresh spell at the top of `wander`.
 - **Save and validator (Task 3).** `SavedDwarf.idle` with no default. simd refuses: a walk to a cell with no campfire, a walk that has waited out its patience, a job holder in any activity but wander. The four committed saves were patched by a throwaway script (not committed).
 - **Wire (Task 4).** `Entity.idle: Option<IdleKind>` (`gather`, `nap`), `None` for a wanderer, a job holder (or clearing miner) and every emitter. The bare-dwarf literal is byte-identical.
@@ -501,7 +501,7 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - `crates/gui/src/appearance.rs`, `crates/gui/src/project.rs`, `crates/gui/src/ingest.rs`, `crates/gui/src/capture.rs`, `crates/gui/tests/headless.rs`, `crates/gui/tests/capture.rs`, `crates/gui/tests/pixel_guard.rs`
 - NEW `scenarios/idle-two-hundred.json`; `scenarios/saves/{12-11-dig-loop-patched,12-12-seat-loop,12-12-seat-slow,no-food}.save`
 - NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-8,13-10}.sh`
-- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`
+- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`
 - `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`
 
 ## Change Log
