@@ -334,3 +334,149 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, 'const WANDER_LEASH: i32 = 3;\n'))
 PY
 
+# ---- 13.11 review round 1 patch pass (P1-P13), 2026-12-13 ----
+
+mutation "37 a push aside moves a napper's home (review P12)" sim-core a_push_moves_only_a_wanderers_home <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '    if wanders {\n        wander.home = aside;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    if true {\n        wander.home = aside;\n'))
+PY
+
+mutation "38 a squeeze moves a napper's home (review P12)" sim-core a_push_moves_only_a_wanderers_home <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '    if idle && wanders {\n        wander.home = pos;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    if idle {\n        wander.home = pos;\n'))
+PY
+
+mutation "39 a one-cell escape moves a napper's home (review P12)" sim-core a_push_moves_only_a_wanderers_home <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '    if rest.is_empty() && idle && wanders {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    if rest.is_empty() && idle {\n'))
+PY
+
+mutation "40 a walker waiting on a taken cell reads idle (review P1)" sim-core a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '            // 13.11 review P1: a walker waiting on a taken cell still reads as walking.\n            *state = idle_walk_state(*idle);\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            *state = JobState::Idle;\n'))
+PY
+
+mutation "41 the walk to the fire reads idle on its choice tick (review P1)" sim-core a_dwarf_walking_to_the_fire_never_reads_idle <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                                // 13.11 review P1: the walk reads as one from its choice tick.\n                                *state = JobState::Walk;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "42 a re-planned walk to the fire keeps a stale state (review P1)" sim-core a_dwarf_walking_to_the_fire_never_reads_idle <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = "                // 13.11 review P1: the re-plan's tick reads as the walk or the stand it starts.\n                *state = idle_walk_state(*idle);\n"
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
+
+mutation "43 misery keeps the walk's path (review P2)" sim-core a_walk_to_the_fire_ends_where_misery_finds_him <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '            if idle_walk_state(*idle) == JobState::Walk {\n                commands.entity(entity).remove::<Path>();\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            if false {\n                commands.entity(entity).remove::<Path>();\n'))
+PY
+
+mutation "44 misery's dropped path is still followed on its tick (review P2)" sim-core a_walk_to_the_fire_ends_where_misery_finds_him <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                commands.entity(entity).remove::<Path>();\n                path = None;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                commands.entity(entity).remove::<Path>();\n'))
+PY
+
+mutation "45 a gatherer out of patience holds with a way round (review D1/P11)" sim-core a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                                Idle::ToFire { fire, .. } => {\n                                    let goals = goal_box(&terrain, &blocked, fire);\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                                Idle::ToFire { fire, .. } => {\n                                    let _ = fire;\n                                    let goals = BTreeSet::new();\n'))
+PY
+
+mutation "46 the embark crew keeps its spawn homes (review D4/P13)" sim-core the_embark_crew_gets_home_spots_round_the_camp_and_walks_out_to_them <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '            if let Some(home) = home_spot(seed, id, camp, &from_camp) {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            if let Some(home) = None::<Pos> {\n'))
+PY
+
+mutation "47 a reach with no ring cell gives the camp as home (review P13)" sim-core a_home_spot_needs_a_cell_on_the_ring <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '    if ring.is_empty() {\n        return None;\n    }\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    if ring.is_empty() {\n        return Some(camp);\n    }\n'))
+PY
+
+mutation "48 a save missing idle decodes (AC 7, review P3: Task 8's save key)" sim-core a_save_missing_the_idle_key_does_not_decode <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/save.rs'); s = p.read_text()
+old = '    pub idle: Idle,\n'
+assert s.count(old) == 1
+s = s.replace(old, '    #[serde(default = "default_idle")]\n    pub idle: Idle,\n')
+p.write_text(s + '\nfn default_idle() -> Idle {\n    Idle::Wander { until: 0 }\n}\n')
+PY
+
+mutation "49 the idle choice draws on a call count, not the seed alone (AC 7, review P4)" sim-core same_seed_and_commands_give_the_same_idle_every_tick <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '    let mut hash = 0xcbf29ce484222325_u64;\n    for byte in seed\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '    static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);\n    let mut hash = 0xcbf29ce484222325_u64\n        ^ CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);\n    for byte in seed\n'))
+PY
+
+mutation "50 a load forgets a ToFire (AC 7, review P5: the save holds it)" sim-core a_world_saved_mid_idle_activity_loads_and_steps_identically <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    dwarf.idle,\n                    dwarf.identity,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                    match dwarf.idle {\n                        Idle::ToFire { .. } => Idle::Wander { until: 0 },\n                        other => other,\n                    },\n                    dwarf.identity,\n'))
+PY
+
+mutation "51 a load forgets a AtFire (AC 7, review P5: the save holds it)" sim-core a_world_saved_mid_idle_activity_loads_and_steps_identically <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    dwarf.idle,\n                    dwarf.identity,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                    match dwarf.idle {\n                        Idle::AtFire { .. } => Idle::Wander { until: 0 },\n                        other => other,\n                    },\n                    dwarf.identity,\n'))
+PY
+
+mutation "52 a load forgets a Nap (AC 7, review P5: the save holds it)" sim-core a_world_saved_mid_idle_activity_loads_and_steps_identically <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                    dwarf.idle,\n                    dwarf.identity,\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                    match dwarf.idle {\n                        Idle::Nap { .. } => Idle::Wander { until: 0 },\n                        other => other,\n                    },\n                    dwarf.identity,\n'))
+PY
+
+mutation "53 the fire-facing never goes (review P7)" gui a_dwarf_by_the_fire_faces_it <<'PY'
+import pathlib
+p = pathlib.Path('crates/gui/src/project.rs'); s = p.read_text()
+old = '            } else if let Some(rotation) = self.2.remove(&id)\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '            } else if let Some(rotation) = self.2.get(&id).copied()\n'))
+PY
+
+mutation "54 a status count is clipped mid-number (review P8)" tui a_status_count_shows_whole_or_not_at_all <<'PY'
+import pathlib
+p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
+old = '            if status.chars().count() + count.chars().count() > usize::from(w) {\n                break;\n            }\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, ''))
+PY
