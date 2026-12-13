@@ -7298,6 +7298,41 @@ fn a_dwarf_by_the_fire_faces_it() {
         drawn.dot(east).abs() > 1.0 - 1e-5,
         "a fire to his east faces east, drew {drawn:?}"
     );
+
+    // 13.11 review P7, the turn's go: the stand over, he holds the facing where he stands, as a
+    // dig's ends, until his next step; then he faces his steps.
+    let leaves = |pos, state| working(7, pos, state, None, None);
+    apply_delta(
+        &mut app,
+        delta_at(3, Vec::new(), vec![leaves([0, 1, 0], JobState::Idle), fire]),
+    );
+    for _ in 0..20 {
+        app.update();
+    }
+    let held = drawn_rotation(&mut app, 7);
+    assert!(
+        held.dot(east).abs() > 1.0 - 1e-5,
+        "the stand over, he turned before a step, drew {held:?}"
+    );
+    apply_delta(
+        &mut app,
+        delta_at(4, Vec::new(), vec![leaves([0, 2, 0], JobState::Walk), fire]),
+    );
+    for _ in 0..20 {
+        app.update();
+    }
+    let step =
+        gui::project::entity_draw_rotation(protocol::EntityKind::Dwarf, Some([0, 1, 0]), [0, 2, 0])
+            .expect("a step has a heading");
+    let drawn = drawn_rotation(&mut app, 7);
+    assert!(
+        drawn.dot(step).abs() > 1.0 - 1e-5,
+        "he steps south facing {drawn:?}, not his step {step:?}"
+    );
+    assert!(
+        drawn.dot(east).abs() < 0.9,
+        "he still faces the fire: {drawn:?}"
+    );
 }
 
 /// 12.7 Task 0.1: and he faces the trunk while he does it.
