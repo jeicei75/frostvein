@@ -266,8 +266,8 @@ fn the_end_line_counts_meals_and_a_bush_meal_is_not_a_forage() {
 }
 
 /// 13.6 review: a Dig whose target a channel above has already opened is dropped by the sim with no
-/// work done. Channel (73,64,12) and dig (73,64,11) land together; the channel's miner opens the
-/// cell, the dig's miner finds air. Both marks go, but only the channel yields (one item, the two
+/// work done. Channel (73,64,12) and dig (73,64,11) land a tick apart; the one miner opens the
+/// cell by the channel, then finds air at the dig. Both marks go, but only the channel yields (one item, the two
 /// cells it changed), so `done` counts no dig.
 #[test]
 fn a_dig_the_sim_drops_without_work_is_not_counted_as_done() {
@@ -277,7 +277,16 @@ fn a_dig_the_sim_drops_without_work_is_not_counted_as_done() {
             serde_json::json!({"at": DIG_AT, "command": {"type": "designate", "kind": kind,
                 "rect": {"min": [DIG.x, DIG.y, z], "max": [DIG.x, DIG.y, z]}}})
         };
-        json["commands"] = serde_json::json!([mark("channel", DIG.z + 1), mark("dig", DIG.z)]);
+        // 13.11 review P13 re-pin: one miner (dwarf 4 made a hauler), and the dig a tick after
+        // the channel, so the channel is the first job he works. Was: both marks on one tick, where
+        // the sim makes the dig job 0, and two miners; the channel's miner reached his cell first.
+        // Now both start out on walks to home spots round the camp and the dig's miner was first:
+        // the dig was done (`dig:1`) and the channel's mark was left over air (still at t1,500).
+        let one_miner = serde_json::json!({"at": DIG_AT, "command":
+            {"type": "set_profession", "dwarf": 4, "profession": "hauler"}});
+        let mut dig = mark("dig", DIG.z);
+        dig["at"] = (DIG_AT + 1).into();
+        json["commands"] = serde_json::json!([one_miner, mark("channel", DIG.z + 1), dig]);
     });
     let output = bench(&path, 1);
     let _ = fs::remove_dir_all(path.parent().unwrap());

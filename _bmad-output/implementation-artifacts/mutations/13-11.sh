@@ -32,9 +32,11 @@ PY
 mutation "4 every home is the camp again (#227, Q3)" sim-core two_hundred_idle_dwarves_all_move_and_none_in_lockstep <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = 'spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);'
+# Re-pointed 13.11 review P13: the embark home is set by `home_spot` after the spawn, so the
+# spawn_dwarf line no longer decides it (the old literal still matched, and changed nothing).
+old = '            if let Some(home) = home_spot(seed, id, camp, &from_camp) {\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, 'spawn_dwarf(&mut self.ecs, pos, camp, identity, profession);'))
+p.write_text(s.replace(old, '            if let Some(home) = Some(camp) {\n'))
 PY
 
 # Re-pointed Amendment 1 (was "a wander step takes no seeded pause"): the seeded pause became the
@@ -331,3 +333,4 @@ old = 'const WANDER_LEASH: i32 = 8;\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, 'const WANDER_LEASH: i32 = 3;\n'))
 PY
+

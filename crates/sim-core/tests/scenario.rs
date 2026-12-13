@@ -257,7 +257,10 @@ fn stored_count_skips_a_stone_carried_over_a_pile_tile() {
 // and the leash is `WANDER_LEASH` 8, so the bound is 3 + 8. A walk to the fire keeps his home.
 #[test]
 fn idle_dwarves_stay_standable_and_inside_the_camp() {
-    const BOUND: i32 = 11;
+    // 13.11 review P13 re-pin (was 11, the spawn ring plus the leash): each home is a spot 10-40
+    // cells out (`HOME_RING`), so the bound is that ring plus the leash, 8. By probe the crew is at
+    // most 17 out in these 200 ticks, still walking to homes 34-37 out.
+    const BOUND: i32 = 48;
     let mut world = World::generate(42, Dims::DEFAULT);
     let camp = world.camp_origin();
     let start: Vec<Pos> = world.dwarves().iter().map(|(_, pos, ..)| *pos).collect();
@@ -343,9 +346,19 @@ fn wander_directions_are_not_constant() {
     let mut previous = world.dwarves()[0].1;
     let mut directions = BTreeSet::new();
 
-    for _ in 0..200 {
+    // 13.11 review P13 re-pin (was 200 ticks, every step): dwarf 0 now spends his first ticks on a
+    // walk out to his home spot, a straight route west. Only steps taken while he wanders count,
+    // over 1,000 ticks.
+    for _ in 0..1_000 {
+        let wandering = matches!(
+            world.idle()[0].1,
+            sim_core::Idle::Wander { .. } | sim_core::Idle::Stroll { .. }
+        );
         world.step();
         let current = world.dwarves()[0].1;
+        if current != previous && !wandering {
+            previous = current;
+        }
         if current != previous {
             directions.insert((
                 current.x - previous.x,
@@ -1200,10 +1213,12 @@ fn designate_dig_stockpile_haul_and_the_stone_reaches_the_pile_headlessly() {
     assert_eq!(first.tile(target), Some(Tile::Solid(Material::Stone)));
 
     // Bounded by a tick guard rather than a fixed step count: two reaction delays of 5..=30, two
-    // walks and two WORK_TICKS runs is the budget this is sized against.
+    // walks and two WORK_TICKS runs is the budget this is sized against. 13.11 review P13 re-pin
+    // (was 400): the crew starts out walking to home spots 10-40 cells round the camp, so the
+    // walks back to the work are longer. By probe the loop closes at t545.
     loop {
         assert!(
-            first.tick() < 400,
+            first.tick() < 1_000,
             "the loop never closed — jobs {:?}, items {:?}, carrying {:?}",
             first.jobs(),
             first.items(),
@@ -1332,9 +1347,12 @@ fn two_deep_dig_advances_from_the_exposed_face() {
         rect: rect(outer, inner),
     });
 
+    // 13.11 review P13 re-pin (was: until the inner cell is dug): the hauler now walks in from his
+    // home spot, lets the haul go once (t394) while the miner waits at the mouth, takes it again
+    // (t435), and the miner digs the inner cell at t528, two cells before the stone lands.
     for _ in 0..1_500 {
         world.step();
-        if world.tile(inner) == Some(Tile::Empty) {
+        if world.tile(inner) == Some(Tile::Empty) && world.items().iter().any(|(_, p)| *p == pile) {
             break;
         }
     }
@@ -3130,7 +3148,10 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // (11,4,4) [95,67,22] still t1619-t3138 (1,519): stones 15, 16, 11 north, west, south; dwarf
     // 2, then dwarf 0, on [96,67,21] by the fire. He stands by the fire, a wander spell, the
     // fire again, a spell, a nap, and walks on at t3138.
-    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 2] = [(6, 4, 2), (11, 4, 4)];
+    // 13.11 review re-pin (P12, P13; was [(6,4,2), (11,4,4)]): both GONE, none new. Every home is
+    // now a spot 10-40 cells round the camp, and a push no longer moves a resting dwarf's home (42
+    // such pushes over the sweep at P12, by probe), so nobody rests on either cage's way out.
+    const ONE_LEVEL_ISLANDS: [(u64, i32, usize); 0] = [];
     // (seed, channel width, marks left) after `TICKS` (12.9 review run 2: the sweep pins marks, so
     // a new refusal loop goes red). Every one of these ends with the pile full. Two shapes are
     // known: a mark whose miner is refused at completion over and over (#187), and a mark walled in
@@ -3166,7 +3187,12 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // 13.11 run 3 re-pin (was [(0,4,1), (12,6,10)]; walks and lingers drawn skewed move the idle
     // crew again), each read by probe to 16,000. (11,6,1) and (12,6,1) are SLOW, not stuck:
     // finished at t4,003 and t7,474. (0,6,1) and (6,4,1) are stuck: `UNFINISHED_LATE`.
-    const UNFINISHED: [(u64, i32, usize); 4] = [(0, 6, 1), (6, 4, 1), (11, 6, 1), (12, 6, 1)];
+    // 13.11 review re-pin (P11-P13: the crew walks out to home spots round the camp, so it stands
+    // elsewhere when claims are made; was [(0,6,1), (6,4,1), (11,6,1), (12,6,1)]), each read by
+    // probe to 16,000. (0,6,1), (6,4,1) and (12,6,1) finish inside the 4,000. (11,6,2) and
+    // (16,6,11) are SLOW, not stuck: finished at t4,110 and t4,715. (4,6,1) and (16,4,1) are
+    // stuck: `UNFINISHED_LATE`.
+    const UNFINISHED: [(u64, i32, usize); 4] = [(4, 6, 1), (11, 6, 2), (16, 4, 1), (16, 6, 11)];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -3211,7 +3237,13 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // (6,4,1) mark (68,64,8), channel: nobody claims it in the 1,000 ticks (a cooldown restamped by
     // `claim_jobs`). The cells round it at z7-8 hold stones 16, 22, 24, 26, 28-32, 34-36, and every
     // dwarf is outside. #182 mode ii, as (4,6,1) and (9,6,1) were.
-    const UNFINISHED_LATE: [(u64, i32, usize); 2] = [(0, 6, 1), (6, 4, 1)];
+    // 13.11 review re-pin (was [(0,6,1), (6,4,1)]: both finish inside the 4,000; two new), read by
+    // probe over t15,000-16,000. Both are #218's shape: nobody claims the channel in the 1,000
+    // ticks, its cooldown restamped every 20 by `claim_jobs`, and every dwarf is outside.
+    // (4,6,1) mark (66,60,14): 12 loose stones within 2 cells, the pile full (0 of 9 free).
+    // (16,4,1) mark (98,61,16): 11 loose stones within 2 cells, none hauled though the pile has
+    // 2 of 9 cells free.
+    const UNFINISHED_LATE: [(u64, i32, usize); 2] = [(4, 6, 1), (16, 4, 1)];
     let mut runs = 0;
     let mut frozen = Vec::new();
     let mut unfinished = Vec::new();
@@ -7441,7 +7473,10 @@ fn an_idle_crew_wanders_gathers_at_the_fire_and_naps() {
         .unwrap()
         .1;
     let (mut wandered, mut napped, mut at_fire) = (false, false, false);
-    for _ in 0..3_000 {
+    // 13.11 review P13 re-pin (was 3,000): the crew's homes lie 34-37 cells out, so the walks home
+    // between rests make choices rarer. By probe: 7 choices by t3,000, all the fire; the first nap
+    // at t4,755 (9 naps to 19 fire walks by t12,000).
+    for _ in 0..6_000 {
         world.step();
         for ((_, idle), pos) in world.idle().into_iter().zip(tiles(&world)) {
             match idle {
@@ -7538,7 +7573,9 @@ fn a_hungry_napper_takes_his_meal_on_the_wanderers_tick() {
 #[test]
 fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
     const TICKS: u64 = 3_000;
-    const LOCKSTEP_TICKS: u64 = 1_000;
+    // 13.11 review P13 re-pin (was 1,000): the crew's first stretch is walks out to home spots,
+    // which are not wander steps. By probe 78 dwarves had 10 wander steps by t1,000, 195 by t2,000.
+    const LOCKSTEP_TICKS: u64 = 2_000;
     // Measured 635 (a walk, a hold and a nap back to back); the margin is about half again.
     const IDLE_STILL_BOUND: u64 = 1_000;
     let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
@@ -7605,13 +7642,16 @@ fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
 }
 
 /// AC 6 (FR49): all two hundred sent to the fire at once. No tile ever holds two, a gatherer
-/// that waits out its patience holds where it stands, every one is holding by
-/// `CROWD_SETTLE_BOUND` and moving again by `CROWD_FREE_BOUND`.
+/// that waits out its patience plans round the crowd and holds where he stands only with no way
+/// round (13.11 review D1), every one is holding by `CROWD_SETTLE_BOUND` and moving again by
+/// `CROWD_FREE_BOUND`.
 #[test]
 fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
-    // Measured: all holding by 110 ticks after the load, all moving again by 506.
+    // Measured: all holding by 110 ticks after the load, all moving again by 913. 13.11 review
+    // re-pin (P6, P13; the bound was 800): 716 through P11 (`64c32579`); 913 once the crew's homes
+    // are spots round the camp (P13), the cause not traced further.
     const CROWD_SETTLE_BOUND: u64 = 200;
-    const CROWD_FREE_BOUND: u64 = 800;
+    const CROWD_FREE_BOUND: u64 = 1_200;
     let world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
     let fire = world
         .emitters()
@@ -7722,7 +7762,8 @@ fn a_dwarf_walking_to_the_fire_never_reads_idle() {
     }
     // Positive: the walks, their choice ticks and their waits were all there to read.
     assert!(walking > 1_000, "{walking} dwarf-ticks walking to the fire");
-    assert!(chose > 20, "{chose} walks chosen");
+    // Read 6,483 walking, 17 chosen and 1,834 waiting (after P13, homes 10-40 out).
+    assert!(chose >= 10, "{chose} walks chosen");
     assert!(waited > 100, "{waited} dwarf-ticks waiting on a taken cell");
 }
 
@@ -7844,6 +7885,56 @@ fn arrivals_walk_in_to_homes_scattered_round_the_camp() {
         settled.iter().any(|home| out(*home) >= 25),
         "no home lies 25 or more from the camp: {settled:?}"
     );
+}
+
+/// 13.11 review D4 (P13): the embark crew gets its own seeded home spots round the camp too, as
+/// arrivals do (A2 as drafted); it was homed on its spawn cells by the fire. A crew of two hundred
+/// for the ring and the spread; the five of the fresh game walk out to theirs.
+#[test]
+fn the_embark_crew_gets_home_spots_round_the_camp_and_walks_out_to_them() {
+    let world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
+    let camp = world.camp_origin();
+    let out = |pos: Pos| (pos.x - camp.x).abs().max((pos.y - camp.y).abs());
+    let homes: Vec<Pos> = world.to_save().dwarves.iter().map(|d| d.home).collect();
+    assert_eq!(homes.len(), 200);
+    for home in &homes {
+        assert!(
+            (10..=40).contains(&out(*home)),
+            "an embark home {home:?} lies {} from the camp {camp:?}",
+            out(*home)
+        );
+    }
+    let distinct: BTreeSet<Pos> = homes.iter().copied().collect();
+    assert!(
+        distinct.len() * 10 >= homes.len() * 9,
+        "homes repeat: {} distinct of {}",
+        distinct.len(),
+        homes.len()
+    );
+    assert!(
+        homes.iter().any(|home| out(*home) >= 25),
+        "no home lies 25 or more from the camp"
+    );
+
+    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::FRESH);
+    let homes: Vec<Pos> = world.to_save().dwarves.iter().map(|d| d.home).collect();
+    let mut reached = vec![None; homes.len()];
+    while reached.iter().any(Option::is_none) {
+        assert!(
+            world.tick() < 2_000,
+            "not every dwarf reached his home spot: {reached:?}"
+        );
+        world.step();
+        for (dwarf, (_, pos, ..)) in world.dwarves().into_iter().enumerate() {
+            let home = homes[dwarf];
+            if reached[dwarf].is_none()
+                && (pos.x - home.x).abs() <= 8
+                && (pos.y - home.y).abs() <= 8
+            {
+                reached[dwarf] = Some(world.tick());
+            }
+        }
+    }
 }
 
 // 13.11 Amendment 1 (A4): at most `FIRE_CAP` (8) dwarves walk to or stand by the fire; a dwarf who

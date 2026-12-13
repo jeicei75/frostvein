@@ -5623,14 +5623,29 @@ impl World {
             candidates
         };
 
+        // 13.11 review D4 (P13): the embark crew gets its own home spots round the camp, as
+        // arrivals do (A2 as drafted). The emitters are spawned after the crew, so their cells
+        // are closed here by hand.
+        let from_camp = reach_from(
+            self.ecs.resource::<Terrain>(),
+            &blocked_cells(emitter_positions.iter()),
+            camp,
+        );
+        let seed = self.ecs.resource::<Seed>().0;
         for (identity, profession) in identities.into_iter().zip(professions) {
             let candidate = rng.random_range(0..candidates.len());
             let pos = candidates.swap_remove(candidate);
-            // 13.11 (#227): home is the dwarf's own spawn cell. Homed on the camp, a spill spawn
-            // outside WANDER_RADIUS had no legal step, and from crew 100 up no idle dwarf moved.
-            // NOTE (13.11 Amendment 1, A2 trial): the embark crew stays homed by the fire, the
-            // starting party; only arrivals get a home spot round the camp (`arrive`).
-            spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);
+            // 13.11 (#227): the spawn cell is home where the world has no room for the ring.
+            // Homed on the camp, a spill spawn outside WANDER_RADIUS had no legal step, and from
+            // crew 100 up no idle dwarf moved.
+            let dwarf = spawn_dwarf(&mut self.ecs, pos, pos, identity, profession);
+            let id = *self.ecs.get::<Id>(dwarf).expect("every dwarf has an id");
+            if let Some(home) = home_spot(seed, id, camp, &from_camp) {
+                self.ecs
+                    .get_mut::<Wander>(dwarf)
+                    .expect("every dwarf wanders")
+                    .home = home;
+            }
         }
     }
 
@@ -10841,6 +10856,26 @@ mod tests {
                 other => panic!("the walk to the fire became {other:?}"),
             }
         }
+    }
+
+    // 13.11 review D4 (P13), the other side: no worldgen world is small enough to lack the ring
+    // (a 7x7 camp clearing needs more than 15 cells across), so the spawn cell's fallback is pinned
+    // here. A reach with no cell `HOME_RING` from the camp gives no spot; one with gives a ring cell.
+    #[test]
+    fn a_home_spot_needs_a_cell_on_the_ring() {
+        let camp = at(50, 50, FIX_Z);
+        let near: Vec<Pos> = (41..=59)
+            .flat_map(|x| (41..=59).map(move |y| at(x, y, FIX_Z)))
+            .collect();
+        for id in 0..20 {
+            assert_eq!(super::home_spot(7, super::Id(id), camp, &near), None);
+        }
+        let mut reach = near.clone();
+        reach.push(at(62, 50, FIX_Z));
+        assert_eq!(
+            super::home_spot(7, super::Id(3), camp, &reach),
+            Some(at(62, 50, FIX_Z))
+        );
     }
 
     // 13.11 review D1 (P11): out of patience behind a dwarf who never moves, a gatherer with a way
