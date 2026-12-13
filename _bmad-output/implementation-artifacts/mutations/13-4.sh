@@ -53,7 +53,8 @@ PY
 mutation "4 the idle blocker's home is not moved (AC 1, Q1 a)" sim-core a_held_dwarf_swaps_only_after_the_wait <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '    if idle {\n        wander.home = pos;\n    }\n'
+# Re-pointed 13.11 review P12: only a wanderer's home moves when he is pushed.
+old = '    if idle && wanders {\n        wander.home = pos;\n    }\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, ''))
 PY

@@ -2558,8 +2558,9 @@ fn clear_paths(ecs: &mut EcsWorld) {
     }
 }
 
-/// Moves the dwarf on `from` one tile, to `aside`. It calls `aside` home and rests a step period, so
-/// `wander` neither drags it back nor moves it a second cell this tick, and any `Path` is dropped.
+/// Moves the dwarf on `from` one tile, to `aside`. A wanderer calls `aside` home (13.11 review D2:
+/// a napper or a gatherer keeps his). It rests a step period, so `wander` neither drags it back nor
+/// moves it a second cell this tick, and any `Path` is dropped.
 fn step_aside(
     ecs: &mut EcsWorld,
     occupied: &mut BTreeSet<Pos>,
@@ -2569,8 +2570,11 @@ fn step_aside(
 ) {
     *ecs.get_mut::<Pos>(dwarf)
         .expect("every dwarf has a position") = aside;
+    let wanders = matches!(ecs.get::<Idle>(dwarf), Some(Idle::Wander { .. }));
     let mut wander = ecs.get_mut::<Wander>(dwarf).expect("every dwarf wanders");
-    wander.home = aside;
+    if wanders {
+        wander.home = aside;
+    }
     wander.cooldown = STEP_REST_TICKS;
     ecs.entity_mut(dwarf).remove::<Path>();
     occupied.remove(&from);
@@ -2635,9 +2639,11 @@ fn try_squeeze(
     *ecs.get_mut::<Pos>(blocker)
         .expect("every dwarf has a position") = pos;
     path.remove(0);
+    // 13.11 review D2: only a wanderer's home moves when he is pushed.
+    let wanders = matches!(ecs.get::<Idle>(blocker), Some(Idle::Wander { .. }));
     let mut wander = ecs.get_mut::<Wander>(blocker).expect("every dwarf wanders");
     wander.cooldown = STEP_REST_TICKS;
-    if idle {
+    if idle && wanders {
         wander.home = pos;
     }
     if idle || blocker_path.len() <= 1 {
@@ -2961,9 +2967,11 @@ fn resolve_blocked_step(
         .expect("every dwarf has a position") = *step;
     occupied.remove(&next);
     occupied.insert(*step);
+    // 13.11 review D2: only a wanderer's home moves when he is pushed.
+    let wanders = matches!(ecs.get::<Idle>(blocker), Some(Idle::Wander { .. }));
     let mut wander = ecs.get_mut::<Wander>(blocker).expect("every dwarf wanders");
     wander.cooldown = STEP_REST_TICKS;
-    if rest.is_empty() && idle {
+    if rest.is_empty() && idle && wanders {
         wander.home = *step;
     }
     *ecs.get_mut::<JobState>(blocker)
@@ -10641,6 +10649,110 @@ mod tests {
             ![north, south].contains(&end) && world.tile(end) == Some(Tile::Empty),
             "the exit ends on {end:?}"
         );
+    }
+
+    // 13.11 review D2 (P12): a push moves the home of a wandering dwarf only. A napper, or one by the
+    // fire, pushed out of a holder's way keeps the home he had, at each of the three places a push
+    // happens: the step aside, a one-cell escape, and the squeeze after the wait. A wanderer's home
+    // still moves to where the push left him.
+    #[test]
+    fn a_push_moves_only_a_wanderers_home() {
+        let far = at(40, 40, FIX_Z);
+        let resting = [
+            super::Idle::Nap { until: u64::MAX },
+            super::Idle::AtFire { until: u64::MAX },
+        ];
+        let wanders = super::Idle::Wander { until: u64::MAX };
+        let set_idle = |world: &mut World, id: u32, idle: super::Idle| {
+            let entity = dwarf_entity(world, id);
+            *world.ecs.get_mut::<super::Idle>(entity).unwrap() = idle;
+            world.ecs.get_mut::<super::Wander>(entity).unwrap().home = far;
+        };
+        let home = |world: &World, id: u32| {
+            world
+                .ecs
+                .get::<super::Wander>(dwarf_entity(world, id))
+                .unwrap()
+                .home
+        };
+
+        // The step aside: holder 0 walks east through dwarf 1 in the room; 1 steps to the north.
+        let (holder, blocker) = (at(8, FIX_Y, FIX_Z), at(9, FIX_Y, FIX_Z));
+        for idle in resting.into_iter().chain([wanders]) {
+            let mut world = room_and_tunnel();
+            crew_at(&mut world, holder, blocker, &[0]);
+            set_idle(&mut world, 1, idle);
+            let mut occupied: BTreeSet<Pos> = world.dwarves().iter().map(|d| d.1).collect();
+            assert!(super::resolve_blocked_step(
+                &mut world.ecs,
+                &BTreeSet::new(),
+                &mut occupied,
+                (super::Id(0), holder),
+                &mut vec![blocker, at(10, FIX_Y, FIX_Z)],
+                &BTreeSet::new(),
+            ));
+            let aside = world.dwarves()[1].1;
+            assert_ne!(aside, blocker, "{idle:?}: he did not step aside");
+            let want = if idle == wanders { aside } else { far };
+            assert_eq!(home(&world, 1), want, "{idle:?}: step aside");
+        }
+
+        // A one-cell escape: idle dwarf 0 is head-on with holder 1 (his path starts on the holder's
+        // tile), both have a way off, and the lower id leaves, one cell off the holder's path.
+        for idle in resting.into_iter().chain([wanders]) {
+            let mut world = room_and_tunnel();
+            crew_at(&mut world, blocker, holder, &[]);
+            set_idle(&mut world, 0, idle);
+            let entity = dwarf_entity(&world, 0);
+            world
+                .ecs
+                .entity_mut(entity)
+                .insert(super::Path(vec![holder]));
+            let mut occupied: BTreeSet<Pos> = world.dwarves().iter().map(|d| d.1).collect();
+            assert!(super::resolve_blocked_step(
+                &mut world.ecs,
+                &BTreeSet::new(),
+                &mut occupied,
+                (super::Id(1), holder),
+                &mut vec![blocker, at(10, FIX_Y, FIX_Z)],
+                &BTreeSet::new(),
+            ));
+            let escaped = world.dwarves()[0].1;
+            assert_ne!(escaped, blocker, "{idle:?}: he did not leave");
+            assert!(
+                world.ecs.get::<super::Path>(entity).is_none(),
+                "{idle:?}: a one-cell escape leaves no path"
+            );
+            let want = if idle == wanders { escaped } else { far };
+            assert_eq!(home(&world, 0), want, "{idle:?}: one-cell escape");
+        }
+
+        // The squeeze: the fixture of `an_idle_blocker_with_an_exit_ahead_swaps_after_the_wait`.
+        for idle in resting.into_iter().chain([wanders]) {
+            let mut world = room_and_tunnel();
+            let spots = [13, 14, 12, 11, 10].map(|x| at(x, FIX_Y, FIX_Z));
+            stand_miners_at(&mut world, spots);
+            set_profession(&mut world, 1, super::Profession::Woodcutter);
+            set_idle(&mut world, 1, idle);
+            world.ecs.resource_mut::<super::Tick>().0 = 100;
+            let (holder, blocker) = (spots[0], spots[1]);
+            let mut occupied: BTreeSet<Pos> = spots.into_iter().collect();
+            let mut path = vec![blocker, at(15, FIX_Y, FIX_Z)];
+            for _ in 0..2 {
+                assert!(!super::resolve_blocked_step(
+                    &mut world.ecs,
+                    &BTreeSet::new(),
+                    &mut occupied,
+                    (super::Id(0), holder),
+                    &mut path,
+                    &BTreeSet::new(),
+                ));
+                world.ecs.resource_mut::<super::Tick>().0 += super::SQUEEZE_WAIT_TICKS;
+            }
+            assert_eq!(world.dwarves()[1].1, holder, "{idle:?}: no squeeze");
+            let want = if idle == wanders { holder } else { far };
+            assert_eq!(home(&world, 1), want, "{idle:?}: squeeze");
+        }
     }
 
     // #185 (12.10b AC 8): the review's five-dwarf chain. The miner (id 0) is at the dead end of the
