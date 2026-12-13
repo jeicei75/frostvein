@@ -243,6 +243,11 @@ impl Daemon {
         };
         for dwarf in state["dwarves"].as_array_mut().expect("saved dwarves") {
             dwarf["idle"] = serde_json::json!({"AtFire": {"until": u64::MAX}});
+            // 13.11 review patch pass: a loaded dwarf walks out any path he was saved with, at the
+            // fire or not. The save lands on tick 3, mid-walk for dwarves 0-2; once the crew walks
+            // out to home spots (P13), they walked 7 cells off by tick 80 and the bloom and select
+            // guards read a moving crew. With the path dropped, all five stand still to tick 80.
+            dwarf["path"] = serde_json::json!([]);
         }
         std::fs::write(&save, state.to_string()).expect("write the held save");
         writer
@@ -492,6 +497,8 @@ fn bloom_lifts_the_camp_halo_without_brightening_open_snow() {
     // 13.11 Amendment 1: the crew is held still, as the DoF guard's is (Wolf, 2026-12-07). The
     // strolls and the wider leash walked lanterns out of `CAMP` by the freeze: the median rise
     // read 5 unheld, 7 held (mean rise 4.10 and 4.06, both over its bar either way).
+    // Review patch pass: that hold leaked (saved paths walked on, see `spawn_with_the_crew_held`).
+    // After P13 the leak read 5 again (mean 3.82); held for real it reads 11 (mean 4.41).
     let (on, width, _height) = Daemon::spawn_with_the_crew_held().capture(
         "bloom-on",
         &["--static-world", "--lights-steady", "--subdiv", "4"],
@@ -707,7 +714,8 @@ fn dof_keeps_depth_separation_at_distance_40() {
     // ratio follows where the five dwarf sprites sit inside `CAMP` (they carry much of its fine
     // detail): 3.49 at 11.2, 3.30 on `main` at 13.11's start, 2.93 with idle life unheld, 2.775
     // with the crew held on their spawn cells. Focus pushed to twice the distance reads 0.651
-    // (a scratch build of that sabotage, crew held).
+    // (a scratch build of that sabotage, crew held). Review patch pass: with saved paths dropped
+    // too (the hold had let a dwarf saved mid-walk walk on), 2.891.
     assert!(
         ratio >= 2.5,
         "distance-40 far/camp fractional ratio {ratio:.3} is below 2.5"
@@ -827,14 +835,21 @@ fn select_frames_a_different_dwarf_per_id_and_wears_his_own_colour() {
     /// off it (margins 0.017 / -0.001 held, -0.003 / -0.0004 unheld). The crew is now held, so
     /// idle tuning no longer moves these windows: dwarf 0 faces the camera (his purple shoulder),
     /// dwarf 2 shows his back (red, below the shoulders). One shared window peaked at 0.026.
-    const TUNIC_A: (usize, usize, usize, usize) = (610, 264, 626, 280);
-    const TUNIC_B: (usize, usize, usize, usize) = (606, 290, 622, 306);
+    /// Review patch pass re-pin (was (610,264,626,280) / (606,290,622,306)): that hold leaked.
+    /// A dwarf saved mid-walk walked his path out after the load, so those windows were read off
+    /// a crew still moving. Held for real (paths dropped), both dwarves stand at their tick-3 cells,
+    /// framed from behind in one pose again, and the dev window serves both once more: it is the
+    /// best of a scan of shared 16x16 windows over the torso and skirt.
+    const TUNIC_A: (usize, usize, usize, usize) = (640, 314, 656, 330);
+    const TUNIC_B: (usize, usize, usize, usize) = TUNIC_A;
     /// Chromaticity margin by which each tunic window must lie nearer its own table colour than
     /// the OTHER dwarf's window does (the relative rule; see the doc comment above).
     /// Measured 0.040 / 0.077 on the shipped tunics; with every dwarf painted red, dwarf 0 reads
     /// 0.020. The floor sits between. 13.11, in the new window: shipped 0.044 / 0.049, every
     /// tunic painted red -0.003 / -0.007 (a scratch build of the sabotage). Amendment 1, crew
     /// held, the windows above: shipped 0.039 / 0.056, every tunic painted red 0.005 / -0.0005.
+    /// Review patch pass, crew held for real, the shared window: shipped 0.055 / 0.049, every
+    /// tunic painted red 0.004 / -0.012 (a scratch build of the sabotage).
     const TUNIC_MARGIN_FLOOR: f32 = 0.03;
     /// Mean per-channel change the centre window must show between the two selections.
     const WINDOW_CHANGE_FLOOR: f32 = 5.0;
