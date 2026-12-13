@@ -1571,26 +1571,62 @@ fn a_save_missing_a_hunger_key_does_not_decode() {
     assert!(serde_json::from_value::<sim_core::SaveState>(no_dwarf_hunger).is_err());
 }
 
+/// 13.11 review P3 (AC 7): a save missing a dwarf's `idle` fails to decode (simd refuses it), like a
+/// missing hunger key; the full save decodes.
+#[test]
+fn a_save_missing_the_idle_key_does_not_decode() {
+    let save =
+        serde_json::to_value(World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT).to_save())
+            .unwrap();
+    assert!(serde_json::from_value::<sim_core::SaveState>(save.clone()).is_ok());
+    let mut no_idle = save;
+    assert!(
+        no_idle["dwarves"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("idle")
+            .is_some(),
+        "the save carries no idle key to remove"
+    );
+    assert!(serde_json::from_value::<sim_core::SaveState>(no_idle).is_err());
+}
+
 /// 13.11 AC 7: a world saved while dwarves walk to the fire, stand by it and nap loads and steps
-/// as the never-saved world does.
+/// as the never-saved world does. 13.11 review P5: the three states are built by editing a
+/// sim-written save, then stepped so the walk is under way, so the save always holds all three.
 #[test]
 fn a_world_saved_mid_idle_activity_loads_and_steps_identically() {
-    let mut world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
-    let resting = |world: &World| {
-        let idle = world.idle();
-        let has = |kind: fn(&sim_core::Idle) -> bool| idle.iter().any(|(_, idle)| kind(idle));
-        has(|idle| matches!(idle, sim_core::Idle::ToFire { .. }))
-            && has(|idle| {
-                matches!(
-                    idle,
-                    sim_core::Idle::AtFire { .. } | sim_core::Idle::Nap { .. }
-                )
-            })
+    let world = World::generate(sim_core::DEFAULT_SEED, Dims::DEFAULT);
+    let fire = world
+        .emitters()
+        .into_iter()
+        .find(|(_, _, kind)| *kind == sim_core::LightKind::Campfire)
+        .unwrap()
+        .1;
+    // Dwarf 0 starts on his home spot (10 to 40 cells out, P13), so his walk lasts past the save.
+    let mut save = world.to_save();
+    save.dwarves[0].pos = save.dwarves[0].home;
+    save.dwarves[0].idle = sim_core::Idle::ToFire { fire, waited: 0 };
+    save.dwarves[1].idle = sim_core::Idle::AtFire { until: 400 };
+    save.dwarves[2].idle = sim_core::Idle::Nap { until: 400 };
+    let mut world = World::from_save(save);
+    step_to(&mut world, 3);
+    let has = |world: &World, kind: fn(&sim_core::Idle) -> bool| {
+        world.idle().iter().any(|(_, idle)| kind(idle))
     };
-    while !resting(&world) {
-        assert!(world.tick() < 3_000, "no walk to the fire beside a rest");
-        world.step();
-    }
+    assert!(has(&world, |idle| matches!(
+        idle,
+        sim_core::Idle::ToFire { .. }
+    )));
+    assert!(has(&world, |idle| matches!(
+        idle,
+        sim_core::Idle::AtFire { .. }
+    )));
+    assert!(has(&world, |idle| matches!(
+        idle,
+        sim_core::Idle::Nap { .. }
+    )));
+
     let mut loaded = World::from_save(serde_json::from_slice(&encode(&world)).unwrap());
     assert_eq!(loaded.idle(), world.idle());
     let end = world.tick() + 1_000;

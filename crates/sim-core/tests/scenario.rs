@@ -7767,6 +7767,47 @@ fn a_dwarf_walking_to_the_fire_never_reads_idle() {
     assert!(waited > 100, "{waited} dwarf-ticks waiting on a taken cell");
 }
 
+/// 13.11 review P4 (AC 7): the same seed and the same commands give every dwarf the same `idle` on
+/// every tick, not only the same end state. Fifty dwarves on the fresh world, a channel designated.
+#[test]
+fn same_seed_and_commands_give_the_same_idle_every_tick() {
+    let mut first = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 50);
+    let mut second = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 50);
+    let at = first.dwarves()[0].1;
+    let command = SimCommand::Designate {
+        kind: DesignationKind::Channel,
+        rect: rect(at, at),
+    };
+    assert_eq!(first.apply_command(command), None);
+    second.apply_command(command);
+    let mut kinds = BTreeSet::new();
+    let mut changes = 0;
+    let mut before = first.idle();
+    for _ in 0..3_000 {
+        first.step();
+        second.step();
+        let idle = first.idle();
+        assert_eq!(idle, second.idle(), "tick {}", first.tick());
+        changes += idle
+            .iter()
+            .zip(&before)
+            .filter(|(now, was)| now != was)
+            .count();
+        kinds.extend(idle.iter().map(|(_, idle)| match idle {
+            sim_core::Idle::Wander { .. } => "wander",
+            sim_core::Idle::ToFire { .. } => "to fire",
+            sim_core::Idle::AtFire { .. } => "at fire",
+            sim_core::Idle::Nap { .. } => "nap",
+            sim_core::Idle::ToHome { .. } => "to home",
+            sim_core::Idle::Stroll { .. } => "stroll",
+        }));
+        before = idle;
+    }
+    // Positive: the crew went through every idle state, many times over.
+    assert_eq!(kinds.len(), 6, "{kinds:?}");
+    assert!(changes > 1_000, "{changes} idle changes");
+}
+
 /// 13.11 (Q2): a rest, by the fire or a nap, ends in a full wander spell (`IDLE_SPELL_TICKS`,
 /// 300), so two rests never chain on one tile.
 #[test]
