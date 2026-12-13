@@ -4015,6 +4015,7 @@ fn wander(
         mut idle,
     ) in dwarves
     {
+        let mut path = path;
         let fresh_spell = Idle::Wander {
             until: tick + IDLE_SPELL_TICKS,
         };
@@ -4026,6 +4027,12 @@ fn wander(
         // 13.11 (Q2): an arrival walking in and a miserable dwarf have no idle life.
         let is_miserable = hunger_on.0 && miserable(hunger.0);
         if arriving.is_some() || is_miserable {
+            // 13.11 review P2: an idle walk ends where he stands. Followed on as a wanderer's
+            // path, its end (by the fire, say) would become his home.
+            if idle_walk_state(*idle) == JobState::Walk {
+                commands.entity(entity).remove::<Path>();
+                path = None;
+            }
             *idle = fresh_spell;
         }
         // NOTE: `settle` handles terrain mutated under a dwarf before wandering runs.
@@ -4033,14 +4040,7 @@ fn wander(
             wander.cooldown -= 1;
             // 13.11 (Q4): a gatherer reads as walking between its steps, so a client can tell the
             // walk to the fire (`walk`) from the stand by it (`idle`).
-            *state = if matches!(
-                *idle,
-                Idle::ToFire { .. } | Idle::ToHome { .. } | Idle::Stroll { .. }
-            ) {
-                JobState::Walk
-            } else {
-                JobState::Idle
-            };
+            *state = idle_walk_state(*idle);
             continue;
         }
 
@@ -4053,7 +4053,8 @@ fn wander(
         // someone's way: a dwarf beyond his leash walks home on his own.
         let keeps_home = !matches!(*idle, Idle::Wander { .. });
         if let Some(mut path) = path {
-            *state = JobState::Idle;
+            // 13.11 review P1: a walker waiting on a taken cell still reads as walking.
+            *state = idle_walk_state(*idle);
             if let Some(&next) = path.0.first() {
                 // An item landed on the route after it was planned: give the route up and stay.
                 // A walk home plans again next tick, round the item.
@@ -4063,6 +4064,7 @@ fn wander(
                     }
                     commands.entity(entity).remove::<Path>();
                     end_gather_walk(&mut idle, tick);
+                    *state = idle_walk_state(*idle);
                     continue;
                 }
                 // 13.11 Amendment 1: a stroll is casual. Its next cell taken, it is over and he
@@ -4093,8 +4095,26 @@ fn wander(
                             *waited = 0;
                             commands.entity(entity).remove::<Path>();
                             match *idle {
-                                // A gatherer holds by the fire where he got to, keeping his home.
-                                Idle::ToFire { .. } => end_gather_walk(&mut idle, tick),
+                                // 13.11 review D1 (P11): a gatherer first plans round the dwarves
+                                // in his way, as an arrival does; with no way round he holds by
+                                // the fire where he got to, keeping his home.
+                                Idle::ToFire { fire, .. } => {
+                                    let goals = goal_box(&terrain, &blocked, fire);
+                                    match astar(
+                                        &terrain,
+                                        &round_the_crowd(&blocked, &occupied, here),
+                                        here,
+                                        &goals,
+                                    ) {
+                                        Some(route) if !route.is_empty() => {
+                                            commands.entity(entity).insert(Path(route));
+                                        }
+                                        _ => {
+                                            end_gather_walk(&mut idle, tick);
+                                            *state = JobState::Idle;
+                                        }
+                                    }
+                                }
                                 // A walk home keeps his home and plans again next tick, round the
                                 // dwarves in the way (the `ToHome` arm below).
                                 Idle::ToHome { .. } => {}
@@ -4219,6 +4239,8 @@ fn wander(
                     Some(_) => end_gather_walk(&mut idle, tick),
                     None => *idle = fresh_spell,
                 }
+                // 13.11 review P1: the re-plan's tick reads as the walk or the stand it starts.
+                *state = idle_walk_state(*idle);
                 continue;
             }
             // Its walk home's `Path` was taken (`clear_paths`, an item on the route, a dwarf in the
@@ -4289,6 +4311,8 @@ fn wander(
                                 gathering += 1;
                                 commands.entity(entity).insert(Path(route));
                                 *idle = Idle::ToFire { fire, waited: 0 };
+                                // 13.11 review P1: the walk reads as one from its choice tick.
+                                *state = JobState::Walk;
                                 continue;
                             }
                             // No route inside the node budget: wander instead.
@@ -4366,6 +4390,20 @@ fn wander(
                 *idle = Idle::Stroll { until };
             }
         }
+    }
+}
+
+/// 13.11 (Q4): a dwarf on an idle walk (to the fire, home, a stroll) reads as walking, between
+/// its steps and while he waits on a taken cell, so a client tells the walk to the fire (`walk`)
+/// from the stand by it (`idle`). Any other idle dwarf reads idle.
+fn idle_walk_state(idle: Idle) -> JobState {
+    if matches!(
+        idle,
+        Idle::ToFire { .. } | Idle::ToHome { .. } | Idle::Stroll { .. }
+    ) {
+        JobState::Walk
+    } else {
+        JobState::Idle
     }
 }
 
@@ -10752,6 +10790,140 @@ mod tests {
             assert_eq!(world.dwarves()[1].1, holder, "{idle:?}: no squeeze");
             let want = if idle == wanders { holder } else { far };
             assert_eq!(home(&world, 1), want, "{idle:?}: squeeze");
+        }
+    }
+
+    // ---- 13.11 review: a walk to the fire, blocked ----
+
+    /// The campfire the walks in these tests go to, at the west end of a carved room; the
+    /// gatherer's walk reads its fire from his `Idle::ToFire`, so no emitter is needed there.
+    const ROOM_FIRE: Pos = Pos {
+        x: 7,
+        y: FIX_Y,
+        z: FIX_Z,
+    };
+
+    /// Dwarf 0 holds `blocker` for good (a cooldown no run reaches the end of); dwarf 1 stands on
+    /// `start`, walking to `ROOM_FIRE` with a one-cell path onto the blocker's tile, his home far
+    /// off. Dwarves 2..5 are parked in closets.
+    fn gatherer_behind_a_fixed_blocker(world: &mut World, blocker: Pos, start: Pos) {
+        crew_at(world, blocker, start, &[]);
+        let held = dwarf_entity(world, 0);
+        world.ecs.get_mut::<super::Wander>(held).unwrap().cooldown = u32::MAX;
+        let gatherer = dwarf_entity(world, 1);
+        let mut gatherer = world.ecs.entity_mut(gatherer);
+        *gatherer.get_mut::<super::Idle>().unwrap() = super::Idle::ToFire {
+            fire: ROOM_FIRE,
+            waited: 0,
+        };
+        let mut wander = gatherer.get_mut::<super::Wander>().unwrap();
+        wander.home = at(40, 40, FIX_Z);
+        wander.cooldown = 0;
+        gatherer.insert(super::Path(vec![blocker]));
+    }
+
+    /// Steps until dwarf 1's walk to the fire is over; panics past `limit`. Asserts on every tick
+    /// of the walk that he reads as walking (P1, Q4). Returns where he stands when it ends.
+    fn walk_to_the_fire_ends(world: &mut World, limit: u64) -> Pos {
+        loop {
+            assert!(world.tick() < limit, "still walking to the fire at {limit}");
+            world.step();
+            let idle = world.idle()[1].1;
+            let (_, at, state, _) = world.dwarves()[1];
+            match idle {
+                super::Idle::ToFire { .. } => assert_eq!(
+                    state,
+                    super::JobState::Walk,
+                    "tick {}: walking to the fire at {at:?} reads {state:?}",
+                    world.tick()
+                ),
+                super::Idle::AtFire { .. } => return at,
+                other => panic!("the walk to the fire became {other:?}"),
+            }
+        }
+    }
+
+    // 13.11 review D1 (P11): out of patience behind a dwarf who never moves, a gatherer with a way
+    // round walks it to the fire, as an arrival does; he no longer holds "by the fire" seven cells
+    // from it. With no way round (a one-wide tunnel) he still holds where he stands.
+    // P1: on every tick of either walk, the waits included, he reads as walking.
+    #[test]
+    fn a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round() {
+        let near_fire =
+            |at: Pos| (at.x - ROOM_FIRE.x).abs() <= super::WANDER_RADIUS && at.z == ROOM_FIRE.z;
+
+        // A way round: an open room x 6..=20, y FIX_Y-3..=FIX_Y+3.
+        let mut world = solid_world();
+        carve(
+            &mut world,
+            (6..=20).flat_map(|x| (FIX_Y - 3..=FIX_Y + 3).map(move |y| at(x, y, FIX_Z))),
+        );
+        let (blocker, start) = (at(13, FIX_Y, FIX_Z), at(14, FIX_Y, FIX_Z));
+        assert!(!near_fire(start), "the start is by the fire");
+        gatherer_behind_a_fixed_blocker(&mut world, blocker, start);
+        let ended = walk_to_the_fire_ends(&mut world, 1_000);
+        assert!(
+            near_fire(ended) && (ended.y - ROOM_FIRE.y).abs() <= super::WANDER_RADIUS,
+            "he holds at {ended:?}, short of the fire {ROOM_FIRE:?}"
+        );
+
+        // No way round: the tunnel of `room_and_tunnel`, the fire in its room.
+        let mut world = room_and_tunnel();
+        let (blocker, start) = (at(13, FIX_Y, FIX_Z), at(14, FIX_Y, FIX_Z));
+        gatherer_behind_a_fixed_blocker(&mut world, blocker, start);
+        let ended = walk_to_the_fire_ends(&mut world, 1_000);
+        assert_eq!(ended, start, "with no way round he holds where he stands");
+        assert_eq!(
+            world.tick(),
+            u64::from(super::ARRIVAL_PATIENCE_TICKS),
+            "he held on the tick his patience ran out"
+        );
+    }
+
+    // 13.11 review P2: a gatherer who turns miserable mid-walk stands where he is (13.10) and keeps
+    // his home; the walk's path ending at the fire made its end his home. A miserable wanderer
+    // still walks an exit path out of someone's way, and calls its end home (13.8).
+    #[test]
+    fn a_walk_to_the_fire_ends_where_misery_finds_him() {
+        let far = at(40, 40, FIX_Z);
+        let walk = vec![
+            at(12, FIX_Y, FIX_Z),
+            at(11, FIX_Y, FIX_Z),
+            at(10, FIX_Y, FIX_Z),
+        ];
+        let start = at(13, FIX_Y, FIX_Z);
+        for idle in [
+            super::Idle::ToFire {
+                fire: ROOM_FIRE,
+                waited: 0,
+            },
+            super::Idle::Wander { until: u64::MAX },
+        ] {
+            let mut world = room_and_tunnel();
+            crew_at(&mut world, at(16, FIX_Y, FIX_Z), start, &[]);
+            world.ecs.resource_mut::<super::HungerOn>().0 = true;
+            let entity = dwarf_entity(&world, 1);
+            let mut dwarf = world.ecs.entity_mut(entity);
+            *dwarf.get_mut::<super::Idle>().unwrap() = idle;
+            dwarf.get_mut::<super::Hunger>().unwrap().0 = super::MISERABLE_AT;
+            let mut wander = dwarf.get_mut::<super::Wander>().unwrap();
+            wander.home = far;
+            wander.cooldown = 0;
+            dwarf.insert(super::Path(walk.clone()));
+            for _ in 0..40 {
+                world.step();
+            }
+            let (at_end, home) = (
+                world.dwarves()[1].1,
+                world.ecs.get::<super::Wander>(entity).unwrap().home,
+            );
+            if let super::Idle::ToFire { .. } = idle {
+                assert_eq!(at_end, start, "the miserable gatherer walked on");
+                assert_eq!(home, far, "his walk's end became his home");
+            } else {
+                assert_eq!(at_end, walk[2], "the miserable wanderer left the exit path");
+                assert_eq!(home, walk[2], "the exit's end is not his home");
+            }
         }
     }
 

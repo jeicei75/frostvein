@@ -7690,6 +7690,42 @@ fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
     assert_eq!(gave_up, 0, "gatherers with no route to the fire");
 }
 
+/// 13.11 review P1 (Q4): a dwarf walking to the fire reads `walk` on every tick of the walk: the
+/// tick he chooses it, the waits on a taken cell and a re-plan's tick included. A crew of two
+/// hundred on the fresh world, as the sim runs it; the review read 5,188 of 7,237 such dwarf-ticks
+/// as `idle`, so each showed "by the fire" mid-walk.
+#[test]
+fn a_dwarf_walking_to_the_fire_never_reads_idle() {
+    let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
+    let (mut walking, mut chose, mut waited) = (0, 0, 0);
+    let mut before = world.idle();
+    for _ in 0..2_000 {
+        world.step();
+        let tick = world.tick();
+        let idle = world.idle();
+        for ((dwarf, now), ((_, was), (_, pos, state, _))) in
+            idle.iter().zip(before.iter().zip(world.dwarves()))
+        {
+            let sim_core::Idle::ToFire { waited: wait, .. } = now else {
+                continue;
+            };
+            assert_eq!(
+                state,
+                JobState::Walk,
+                "tick {tick}: dwarf {dwarf:?} walks to the fire at {pos:?}, reads {state:?}"
+            );
+            walking += 1;
+            chose += usize::from(!matches!(was, sim_core::Idle::ToFire { .. }));
+            waited += usize::from(*wait > 0);
+        }
+        before = idle;
+    }
+    // Positive: the walks, their choice ticks and their waits were all there to read.
+    assert!(walking > 1_000, "{walking} dwarf-ticks walking to the fire");
+    assert!(chose > 20, "{chose} walks chosen");
+    assert!(waited > 100, "{waited} dwarf-ticks waiting on a taken cell");
+}
+
 /// 13.11 (Q2): a rest, by the fire or a nap, ends in a full wander spell (`IDLE_SPELL_TICKS`,
 /// 300), so two rests never chain on one tile.
 #[test]
