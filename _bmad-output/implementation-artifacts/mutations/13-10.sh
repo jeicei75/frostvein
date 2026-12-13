@@ -387,10 +387,11 @@ PY
 mutation "48 the counts come before a refusal (review D2)" tui a_miserable_dwarf_is_drawn_cold_and_the_roster_and_status_name_the_needs <<'PY'
 import pathlib
 p = pathlib.Path('crates/tui/src/view.rs'); s = p.read_text()
-counts = '        // 13.10 review round 2 (Wolf, (b)): always, on a world that reports needs. A hunger-off\n        // world reports none (simd sends neither flag), so its line carries no counts.\n        if mirror.entities().any(|entity| entity.hungry.is_some()) {\n            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));\n        }\n'
-anchor = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so the counts never push it off.\n'
-assert s.count(counts) == 1 and s.count(anchor) == 1
-p.write_text(s.replace(counts, '').replace(anchor, counts + anchor))
+# Re-pointed 13.11 review P8: the counts go on in one ordered loop; the refusal moves after it.
+refusal = '        // 13.10 review (Wolf, D2 (a)): the refusal first, so the counts never push it off.\n        if let Some(refusal) = &state.refusal {\n            status.push_str("  ");\n            status.push_str(client_core::refusal_text(refusal));\n        }\n'
+anchor = '            status.push_str(&count);\n        }\n'
+assert s.count(refusal) == 1 and s.count(anchor) == 1
+p.write_text(s.replace(refusal, '').replace(anchor, anchor + refusal))
 PY
 
 mutation "49 a marked bush meal completes from a loaded save (review round 2, AC 3)" sim-core a_save_loaded_at_a_marked_bush_meals_last_work_tick_does_not_eat_the_bush <<'PY'

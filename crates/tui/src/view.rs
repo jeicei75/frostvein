@@ -544,18 +544,24 @@ pub fn render(mirror: &Mirror, state: &ViewState, w: u16, h: u16) -> Framebuffer
         }
         // 13.10 review round 2 (Wolf, (b)): always, on a world that reports needs. A hunger-off
         // world reports none (simd sends neither flag), so its line carries no counts.
+        let mut counts = Vec::new();
         if mirror.entities().any(|entity| entity.hungry.is_some()) {
-            status.push_str(&format!("  hungry {hungry}  miserable {miserable}"));
+            counts.extend([("hungry", hungry), ("miserable", miserable)]);
         }
         // 13.11 (Q6): last, so at 80 columns they clip first. NOTE: the wire sends no idle for a
         // wanderer, so no client can tell a world that reports idle from one where all wander;
         // the counts show whenever the map holds a dwarf.
         if dwarves > 0 {
-            status.push_str(&format!(
-                "  fire {}  nap {}",
-                idling("by the fire"),
-                idling("napping")
-            ));
+            counts.extend([("fire", idling("by the fire")), ("nap", idling("napping"))]);
+        }
+        // 13.11 review P8: the counts go on in order while each fits whole, so a clipped `nap 12`
+        // never reads `nap 1` and no count is skipped for a shorter one after it.
+        for (word, count) in counts {
+            let count = format!("  {word} {count}");
+            if status.chars().count() + count.chars().count() > usize::from(w) {
+                break;
+            }
+            status.push_str(&count);
         }
         status
     };
@@ -1634,7 +1640,9 @@ mod tests {
         );
 
         // 13.10 review (Wolf, D2 (a)): a refusal comes before the counts, so at 80 columns it
-        // shows whole while anyone is hungry and the counts clip instead.
+        // shows whole while anyone is hungry and the counts give way instead. 13.11 review P8
+        // re-pin (was `... cells  hungr`, a count clipped mid-word): the counts stop at the first
+        // that does not fit whole.
         let mut state = normal_state((2, 1), 1);
         state.refusal = Some(protocol::Refusal::PlaceStockpile {
             rect: protocol::Rect {
@@ -1645,7 +1653,9 @@ mod tests {
         let framebuffer = render(&mirror(&snapshot), &state, 80, 6);
         let status: String = (0..80).map(|x| framebuffer.cell(x, 4).glyph).collect();
         assert!(
-            status.ends_with("N up  stockpile refused: no valid cells  hungr"),
+            status
+                .trim_end()
+                .ends_with("N up  stockpile refused: no valid cells"),
             "{status:?}"
         );
 
@@ -1670,6 +1680,44 @@ mod tests {
             status.trim_end(),
             "tick 0  normal  z 1/2  dwarves 3  N up  fire 0  nap 0"
         );
+    }
+
+    /// 13.11 review P8: a count goes on the status line only if it fits whole. Twelve napping
+    /// dwarves at a width one short of the whole line: `nap 12` is left off, never clipped to
+    /// `nap 1`; at the full width it shows.
+    #[test]
+    fn a_status_count_shows_whole_or_not_at_all() {
+        let mut snapshot = empty_snapshot(Dims { x: 14, y: 3, z: 3 });
+        snapshot.entities = (1..=12)
+            .map(|id| Entity {
+                id,
+                kind: EntityKind::Dwarf,
+                pos: [id as i32, 1, 1],
+                state: JobState::Idle,
+                light: None,
+                identity: None,
+                profession: None,
+                job: None,
+                carrying: None,
+                hungry: None,
+                miserable: None,
+                idle: Some(protocol::IdleKind::Nap),
+            })
+            .collect();
+        let status = |w: u16| -> String {
+            let framebuffer = render(&mirror(&snapshot), &normal_state((2, 1), 1), w, 6);
+            (0..w)
+                .map(|x| framebuffer.cell(x, 4).glyph)
+                .collect::<String>()
+                .trim_end()
+                .to_string()
+        };
+        let whole = status(160);
+        assert!(whole.ends_with("  fire 0  nap 12"), "{whole:?}");
+        let w = u16::try_from(whole.chars().count()).unwrap();
+        assert_eq!(status(w), whole);
+        let short = status(w - 1);
+        assert!(short.ends_with("  fire 0"), "{short:?}");
     }
 
     /// 12.2 (Wolf at the seat): a named dwarf is `☻` in his tunic colour, carrying or not, so the
