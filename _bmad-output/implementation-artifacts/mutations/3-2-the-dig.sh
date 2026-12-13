@@ -637,7 +637,10 @@ assert old in s
 p.write_text(s.replace(old, ''))
 PY
 
-mutation "wander moves a dwarf holding a job" sim-core claim_jobs_waits_for_the_reaction_delay <<'PY'
+# Re-pointed 13.11 review patch pass: SURVIVED at 2c7ae9da. Its dwarf rests between steps of his walk
+# out to a home spot on the claim tick, so no step could come either way; unskipped, a job holder's
+# rest is counted down twice a tick, which the pace test sees.
+mutation "wander moves a dwarf holding a job" sim-core a_walk_to_work_takes_one_step_per_step_rest <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 # Re-pointed 13.11: the skip also starts a fresh wander spell.

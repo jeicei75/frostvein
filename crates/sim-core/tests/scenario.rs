@@ -6931,7 +6931,15 @@ fn miners_with_bushes() -> (World, Id, Vec<Pos>) {
 #[test]
 fn a_miserable_dwarf_with_no_job_stands_still_and_a_fed_one_wanders() {
     let (world, sad, _) = miners_with_bushes();
-    let world = edited(world, |save| save.plants.clear());
+    // 13.11 review P13 re-pin: everyone homed where he stands. On his home spot 30-odd cells out,
+    // a miserable dwarf freed of the rule (13-10 row 52) still never moved: each tick he planned
+    // the walk home and misery dropped it (P2), so the test could not see the rule.
+    let world = edited(world, |save| {
+        save.plants.clear();
+        for dwarf in &mut save.dwarves {
+            dwarf.home = dwarf.pos;
+        }
+    });
     let mut world = with_hungers(world, |id| {
         if id == sad.0 {
             sim_core::MISERABLE_AT

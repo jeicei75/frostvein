@@ -317,7 +317,9 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, old + '                    && false\n'))
 PY
 
-mutation "35 a job claimed mid-linger walks at the linger's pace (Amendment 1)" sim-core a_full_stockpile_parks_the_haul_job_until_a_free_tile_appears <<'PY'
+# Re-pointed in the review patch pass: it SURVIVED at 2c7ae9da (the stockpile test's hauler was
+# no longer mid-linger once the crew walks out to home spots); a dedicated test now holds a linger.
+mutation "35 a job claimed mid-linger walks at the linger's pace (Amendment 1)" sim-core a_job_taken_mid_linger_walks_at_the_step_pace <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 old = '                    wander.cooldown = wander.cooldown.min(STEP_REST_TICKS) - 1;\n'
@@ -376,7 +378,8 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, ''))
 PY
 
-mutation "42 a re-planned walk to the fire keeps a stale state (review P1)" sim-core a_dwarf_walking_to_the_fire_never_reads_idle <<'PY'
+# SURVIVED at 2c7ae9da: the crowd test never reaches the re-plan arm. A dedicated test does.
+mutation "42 a re-planned walk to the fire keeps a stale state (review P1)" sim-core a_re_planned_walk_to_the_fire_reads_walking <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 old = "                // 13.11 review P1: the re-plan's tick reads as the walk or the stand it starts.\n                *state = idle_walk_state(*idle);\n"

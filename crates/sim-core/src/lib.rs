@@ -6331,6 +6331,86 @@ mod tests {
         cell
     }
 
+    // 13.11 Amendment 1, re-pinned in the review patch pass: a dwarf who takes work mid-linger walks
+    // to it at the step pace. Mutation row 35 lived on `a_full_stockpile_parks_...`'s hauler being
+    // mid-linger by chance; once the crew starts out walking to home spots (review P13) he was
+    // not, and the row survived. Here dwarf 0 holds a haul 400 ticks into a linger.
+    #[test]
+    fn a_job_taken_mid_linger_walks_at_the_step_pace() {
+        let mut world = World::generate(42, Dims::DEFAULT);
+        let cell = corridor(&mut world);
+        world
+            .ecs
+            .spawn((super::Item(super::ItemKind::Stone), super::Id(12), cell(3)));
+        place_stockpile(&mut world, cell(4));
+        super::create_haul_jobs(&mut world.ecs);
+        let job = world.jobs()[0];
+        let entity = dwarf_entity(&world, 0);
+        let start = cell(0);
+        world.ecs.get_mut::<super::CurrentJob>(entity).unwrap().0 = Some(job.id);
+        world.ecs.get_mut::<super::Wander>(entity).unwrap().cooldown = 400;
+        let moved_on = (1..=40).find(|_| {
+            world.step();
+            world.dwarves()[0].1 != start
+        });
+        // Read 11: the tick that plans his walk, then a step's rest. The linger would be 400.
+        assert!(
+            moved_on.is_some_and(|tick| tick <= u64::from(super::STEP_REST_TICKS) + 1),
+            "his first step to the work came on tick {moved_on:?}, not within a step's rest"
+        );
+    }
+
+    // 3.2, re-pinned in the 13.11 review patch pass: `wander` skips a dwarf holding a job, so only
+    // `execute_jobs` counts down his step rest and the walk to work takes one step per
+    // `STEP_REST_TICKS`. The row "wander moves a dwarf holding a job" lived on
+    // `claim_jobs_waits_for_the_reaction_delay`, whose dwarf is now resting between steps of his
+    // walk out to his home spot on the claim tick (P13), so it survived; unskipped, the rest is
+    // counted down twice a tick and the steps come twice as fast.
+    #[test]
+    fn a_walk_to_work_takes_one_step_per_step_rest() {
+        let mut world = World::generate(42, Dims::DEFAULT);
+        // Dwarf 0 is the one miner, and nobody starts with a walk out to a home spot.
+        for id in 0..5 {
+            let trade = if id == 0 {
+                super::Profession::Miner
+            } else {
+                super::Profession::Woodcutter
+            };
+            set_profession(&mut world, id, trade);
+        }
+        home_where_they_stand(&mut world);
+        let cell = corridor(&mut world);
+        assert!(world.set_tile(cell(5), Tile::Solid(Material::Stone)));
+        world.apply_command(super::SimCommand::Designate {
+            kind: super::DesignationKind::Dig,
+            rect: super::Rect {
+                min: cell(5),
+                max: cell(5),
+            },
+        });
+        let mut steps = Vec::new();
+        let mut at = world.dwarves()[0].1;
+        while world.tile(cell(5)) != Some(Tile::Empty) {
+            assert!(world.tick() < 400, "the dig was never done");
+            world.step();
+            let now = world.dwarves()[0].1;
+            if now != at && world.claims()[0].1.is_some() {
+                steps.push(world.tick());
+            }
+            at = now;
+        }
+        // Positive: he walked to the work, several steps.
+        assert!(steps.len() >= 3, "steps to the work on ticks {steps:?}");
+        // Read [34, 45, 56, 67, 78]: the rest, then the tick he steps on.
+        for gap in steps.windows(2).map(|pair| pair[1] - pair[0]) {
+            assert_eq!(
+                gap,
+                u64::from(super::STEP_REST_TICKS) + 1,
+                "steps to the work on ticks {steps:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_haul_walks_picks_up_walks_and_drops_in_two_work_runs() {
         let mut world = World::generate(42, Dims::DEFAULT);
@@ -9927,6 +10007,9 @@ mod tests {
     #[test]
     fn a_dwarf_never_stands_in_a_fire() {
         let mut world = World::generate(42, Dims::DEFAULT);
+        // 13.11 review P13 re-pin: the crew homed on its spawn ring round the fires. Walking out to
+        // home spots 30-odd cells off, nobody strayed near a fire in 200 ticks (#74's row survived).
+        home_where_they_stand(&mut world);
         let fires: BTreeSet<Pos> = world
             .emitters()
             .into_iter()
@@ -10913,6 +10996,43 @@ mod tests {
             u64::from(super::ARRIVAL_PATIENCE_TICKS),
             "he held on the tick his patience ran out"
         );
+    }
+
+    // 13.11 review P1: a walk to the fire whose `Path` was taken (`clear_paths` wipes every one)
+    // plans again, and on that tick reads as the walk it is, not the state it had.
+    #[test]
+    fn a_re_planned_walk_to_the_fire_reads_walking() {
+        let mut world = solid_world();
+        carve(
+            &mut world,
+            (6..=20).flat_map(|x| (FIX_Y - 3..=FIX_Y + 3).map(move |y| at(x, y, FIX_Z))),
+        );
+        crew_at(
+            &mut world,
+            at(20, FIX_Y + 3, FIX_Z),
+            at(16, FIX_Y, FIX_Z),
+            &[],
+        );
+        let entity = dwarf_entity(&world, 1);
+        let mut dwarf = world.ecs.entity_mut(entity);
+        *dwarf.get_mut::<super::Idle>().unwrap() = super::Idle::ToFire {
+            fire: ROOM_FIRE,
+            waited: 0,
+        };
+        *dwarf.get_mut::<JobState>().unwrap() = JobState::Idle;
+        dwarf.get_mut::<super::Wander>().unwrap().cooldown = 0;
+        assert!(!dwarf.contains::<super::Path>());
+        world.step();
+        assert!(
+            matches!(world.idle()[1].1, super::Idle::ToFire { .. }),
+            "{:?}",
+            world.idle()[1].1
+        );
+        assert!(
+            world.ecs.entity(entity).contains::<super::Path>(),
+            "no re-plan"
+        );
+        assert_eq!(world.dwarves()[1].2, JobState::Walk);
     }
 
     // 13.11 review P2: a gatherer who turns miserable mid-walk stands where he is (13.10) and keeps

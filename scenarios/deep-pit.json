@@ -1,6 +1,6 @@
 {
  "name": "deep-pit",
- "about": "12.10b's two-wide staircase four levels down at [61,62,9] (scenario.rs staircase_site) with its creation pile, each level marked on the tick the level above opened (ticks 0/420/1180/1644; all four open by 2192 at authoring). The cost of a crew working down a pit.",
+ "about": "12.10b's two-wide staircase four levels down at [61,62,9] (scenario.rs staircase_site) with its creation pile, each level marked on the tick the level above opened (ticks 0/420/1180/1644; all four open by 2192 at authoring; 13.11 review P13: the last mark moved to 1658, the tick its level opens once the crew starts out walking to home spots round the camp, refused at 1644). The cost of a crew working down a pit.",
  "start": {
   "seed": 4026891802
  },
@@ -85,7 +85,7 @@
    }
   },
   {
-   "at": 1644,
+   "at": 1658,
    "command": {
     "type": "designate",
     "kind": "channel",

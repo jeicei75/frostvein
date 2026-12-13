@@ -23,7 +23,7 @@ p.write_text(s.replace(old, '        if false {\n            *state = JobState::
 PY
 
 # from 3-2-the-dig.sh
-mutation "wander moves a dwarf holding a job" sim-core claim_jobs_waits_for_the_reaction_delay <<'PY'
+mutation "wander moves a dwarf holding a job" sim-core a_walk_to_work_takes_one_step_per_step_rest <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
 # Re-pointed 13.11: the skip also starts a fresh wander spell.
