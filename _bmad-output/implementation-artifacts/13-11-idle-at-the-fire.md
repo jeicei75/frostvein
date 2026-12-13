@@ -5,7 +5,7 @@ baseline_commit: 91a58410
 
 # Story 13.11: Idle at the Fire
 
-Status: review
+Status: in-progress
 
 ## Story
 
@@ -211,6 +211,63 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 - [x] **Task 11: the amendment, built for the seat (AC 14, 15).** `ab5330b7` (A1-A4), `1732dfd9` (stroll and linger), `ecf00aca` (skewed lengths); re-pins with reasons beside each, recorded in Amendment 1 above. Card runs 2-4 sat.
 - [x] **Task 12: the amendment's mutation rows (AC 16).** Rows 27-36, a refusal test for the walk home past its patience (none existed: row 33 would have survived), and the stroll test bounded as it runs and asserting A3 directly (row 34 hung it: `while moves.len() < 400` had no tick cap, and a stroll waiting in the way never moves again). Run the 13-11 table and the re-pointed older rows; save to `13-11-signoff/`.
 - [x] **Task 13: the delta and the gate on the kept code (AC 16).** End lines main vs HEAD, `RUNS=5 scripts/tick-bench.sh main HEAD`, then `RUST_TEST_THREADS=1 scripts/gate.sh`, each saved to `13-11-signoff/` at its sha.
+
+### Review Findings
+
+Round 1, 2026-12-11, `91a58410..7c821c86`. Four layers, all completed, none timed out, and each ran cargo 1.97.1:
+- Blind Hunter (Sonnet): 6 findings.
+- Edge Case Hunter (Sonnet): 4 findings.
+- Acceptance Auditor (Opus): 15 findings.
+- Feature Auditor (Opus): 4 findings, from live wire taps at crew 200.
+
+Tags: severity, then the layer, then RAN or read. Three findings were dismissed: the `FIRE_CAP` snapshot count (benign), the nap pitch's pivot (a seat question, see D5) and the roster clip (#230).
+
+**Wolf ruled D1-D5, 2026-12-12: "D1 1, D2 1, D3 1, D4 2, D5 1".**
+
+- [x] [Review][Decision] **D1. A gatherer out of patience stands "by the fire" far from it** [`lib.rs:4089`; MED; blind + feature; RAN]
+  - Live at crew 200: 37 of 61 stands were 5-34 cells out, some 9-12 levels off. Each faced a distant fire and held a `FIRE_CAP` slot.
+  - **Ruled (1):** the walk to the fire gets the arrival's rule. He first plans round the dwarves in the way (`round_the_crowd`), and holds where he stands only with no way round. Becomes P11.
+- [x] [Review][Decision] **D2. A push aside moves the home of a resting or walking dwarf, against A1** [`lib.rs:2573`, `:2967`; MED; blind; read]
+  - **Ruled (1):** only a wandering dwarf's home moves when he is pushed; the push itself is unchanged. Becomes P12.
+- [x] [Review][Decision] **D3. Five bench rows beyond the floor have no ruling (standing AC 10)** [`13-11-signoff/tick-bench-main-ef86c454.txt`; MED; auditor; RAN]
+  - **Ruled (1):** all five accepted. The rows: `they-keep-coming` +7.6%, `two-hundred-on-256` +2.0% (5.13 ms against NFR12's 25), `deep-pit` +6.6%, `plan-compact-piles` +3.7%, `stuck-tunnel` +3.9%.
+- [x] [Review][Decision] **D4. The A2 deviation was recorded as kept on silence** [story, Amendment 1; LOW; auditor; read]
+  - **Ruled (2):** the embark crew also gets its own seeded home spots round the camp, as A2 was drafted. Becomes P13. Early-game fresh-world tests are expected to move: re-pin each with its reason.
+- [x] [Review][Decision] **D5. AC 13 is still OPEN** [`13-11-signoff/vehicle-card.md`; MED; auditor + feature; read]
+  - **Ruled (1):** one more seat sitting after the patches. It covers the fire-facing pose, the nap pose, the tui look (and whether the counts always show), and the gui frame rate beside 13.10's. AC 13 stays open until then.
+- [ ] [Review][Patch] **P1. A gatherer reads `state: idle` while walking (Q4)** [`lib.rs:4048`, `:4280-4284`, `:4201-4213`; MED; blind + auditor + feature; RAN]
+  - 5,188 of 7,237 `ToFire` dwarf-ticks read `idle`, in blocked waits of up to 100 ticks.
+  - 58 of 61 walks also read `idle` on the choice tick.
+  - Each such tick shows "by the fire", counts in `fire N` and turns the dwarf to face the fire mid-walk.
+- [ ] [Review][Patch] **P2. A dwarf who turns miserable mid-walk to the fire keeps the walk's `Path`, and its end makes the fire's side his home** [`lib.rs:4020`, `:4046`; LOW, in `wander`; blind; read]
+- [ ] [Review][Patch] **P3. AC 7: no test refuses a save missing `idle`, and Task 8's "save key" row is missing** [`crates/sim-core/tests/save_load.rs`, `mutations/13-11.sh`; LOW, AC unmet; auditor; read]
+- [ ] [Review][Patch] **P4. AC 7: no test that the same seed and commands give the same `idle` on every tick** [`crates/sim-core/tests/scenario.rs`; LOW, AC unmet; auditor; RAN]
+  - The behaviour holds, by a probe at crew 200 over 3,000 ticks; nothing pins it.
+- [ ] [Review][Patch] **P5. AC 7: the mid-activity save test can save with no dwarf at the fire** [`save_load.rs:1577`; LOW; auditor; RAN]
+  - At t890 the crew was `[Wander, Wander, ToFire, Stroll, Nap]`.
+  - Build the three states by editing a sim-written save, as Task 2 asks.
+- [ ] [Review][Patch] **P6. Bounds named from readings that no longer hold (AC 4, 6, 9)** [`scenario.rs:7542`, `:7612`, `bench.rs:373`; LOW; auditor; RAN]
+  - `IDLE_STILL_BOUND`: comment reads 635, now 899 (11% margin).
+  - `CROWD_FREE_BOUND`: comment reads 506, now 716 (12% margin).
+  - The 256² doc comment carries the `3d385251` figures.
+- [ ] [Review][Patch] **P7. AC 11: the gui fire-facing turn's "go" is untested** [`crates/gui/tests/headless.rs`; LOW; auditor; read]
+- [ ] [Review][Patch] **P8. The tui status counts clip mid-number at 80 columns** [`crates/tui/src/view.rs:550-558`; LOW, latent wrong value; edge + feature; RAN]
+  - `nap 12` can read `nap 1`.
+  - The fresh game at 80 columns ends `fire 7  n`.
+  - Append a count only if it fits whole.
+- [ ] [Review][Patch] **P9. Re-run the older re-pointed rows on the amendment's code** [`mutations/13-8.sh` #11, `13-10.sh` #52, `3-2` job-holder skip, `5-1` spawn home, `12-2` ×2; LOW, verification; auditor; read]
+  - They were last run at `0fa7e7d7`, before `wander` was rewritten.
+  - 13-8 #11 anchors in the changed patience branch (memory `backstop-makes-old-rows-inert`).
+- [ ] [Review][Patch] **P10. Dev Agent Record stale, and AC 9's reason for the 256² drop** [story file; LOW; auditor; RAN]
+  - Stale: the Completion Notes cite the removed `WANDER_PAUSE_TICKS` and "home is the spawn cell"; the File List omits six amendment signoff files.
+  - AC 9: every work figure falls on `two-hundred-on-256` (cells 2194 to 2106, −4%; stored 60 to 54). "Work landing in another order" understates this.
+- [ ] [Review][Patch] **P11 (D1). A blocked walk to the fire plans round the crowd before he holds where he stands** [`lib.rs:4089`]
+- [ ] [Review][Patch] **P12 (D2). `step_aside` and `resolve_blocked_step` move a dwarf's home only while he wanders** [`lib.rs:2573`, `:2967`]
+- [ ] [Review][Patch] **P13 (D4). The embark crew gets seeded home spots round the camp, as arrivals do** [`lib.rs` `spawn_dwarves`, `home_spot`]
+- [x] [Review][Defer] **W1. simd's load validator accepts an arriving or miserable dwarf in a rest state** [`crates/simd/src/main.rs:1129-1174`; edge; read] — deferred, LOW tail. One tick of `nap`/`gather` on the wire after Load; the sim resets it on tick 1.
+- [x] [Review][Defer] **W2. The gui idle stderr line is silent for a dwarf already napping or gathering when first seen** [`crates/gui/src/ingest.rs` `idle_change_lines`; edge; read] — deferred, LOW tail. Same as the misery line.
+- [x] [Review][Defer] **W3. Two AC proxies** [`crates/simd/tests/bench.rs`, `crates/sim-core/tests/scenario.rs`; auditor; read] — deferred, LOW tail. AC 11's `moved=0` world is a crew held in `Nap{u64::MAX}`, not boxed in. AC 3's meal half compares Nap with Wander only.
+- [x] [Review][Defer] **W4. A doc comment for `reach_from` sits above `home_spot`** [`crates/sim-core/src/lib.rs:5640`; feature; read] — deferred, LOW tail.
 
 ## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- KEPT (run 4, 2026-12-09)
 
@@ -462,3 +519,5 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-08 | Run 3 sat by Wolf: each his own tempo, but walks and stops "always as long time for all dwarves". Skewed lengths built as a trial in `ecf00aca` (fast gate green). Card Run 4 added. |
 | 2026-12-09 | Run 4 sat by Wolf: "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". Amendment 1 kept; ACs 14-16 and Tasks 11-13 written. Mutation rows 27-36 added, with a refusal test for a walk home past its patience, the stroll test bounded as it runs, and a direct A3 assert in it. |
 | 2026-12-11 | Tasks 12-13: mutation runs (five survivors traced and pinned, `d467380f`; all killed), end lines and bench at `ef86c454`; full gate RED on the bloom and select guards (idle dwarves at the freeze), both now hold the crew, select re-read per dwarf (`86651cb7`). Full gate GREEN at `86651cb7`. Status → review. |
+| 2026-12-11 | Code review round 1 (four layers, all completed): 5 decisions, 10 patches, 4 deferred, 3 dismissed. |
+| 2026-12-12 | Wolf ruled D1 1, D2 1, D3 1, D4 2, D5 1 (P11-P13 added). Patches left as action items for a fresh-session patch pass. Status → in-progress. |

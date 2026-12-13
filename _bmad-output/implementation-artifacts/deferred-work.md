@@ -2869,3 +2869,10 @@ story) and #194 (`route:undecided`); they are not repeated here.
 
 - **Four of five designate refusals clip on the tui status line at 80 columns** (`crates/tui/src/view.rs:529-537`; edge, RAN). With the 44-character prefix, the dig, forage, cut and channel refusals lose their cause text ("or the mark limit is reached"). Only the stockpile and trade refusals fit. Pre-existing, before 13.10.
 - **COVERAGE HOLE: round 2's Feature Auditor was stopped before it reported.** No live re-drive of the patches (arrivals to t9000, a mark during a meal, a hunger-off Load, the card walk) ran in round 2. The seat run (AC 12) is the remaining live check.
+
+## Deferred from: code review of 13-11-idle-at-the-fire (2026-12-11)
+
+- **simd's load validator accepts an arriving or miserable dwarf in a rest state** (`crates/simd/src/main.rs:1129-1174`; edge, read). The first snapshot after Load sends `nap` or `gather` for one tick, then `wander` resets him. A hand-edited save for an arrival; a miserable one can be sim-written, if hunger runs after `wander` in a tick.
+- **The gui idle stderr line is silent for a dwarf already napping or gathering when first seen** (`crates/gui/src/ingest.rs` `idle_change_lines`; edge, read). This matches the misery line (13.10 deferral).
+- **Two AC proxies** (auditor, read). AC 11's `moved=0` world is a crew held in `Nap{u64::MAX}`, not a crew boxed in. AC 3's meal half compares Nap with Wander only, not AtFire.
+- **A doc comment for `reach_from` sits above `home_spot`** (`crates/sim-core/src/lib.rs:5640`; feature, read). Inserting `home_spot` split it.
