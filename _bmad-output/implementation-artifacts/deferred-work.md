@@ -2876,3 +2876,15 @@ story) and #194 (`route:undecided`); they are not repeated here.
 - **The gui idle stderr line is silent for a dwarf already napping or gathering when first seen** (`crates/gui/src/ingest.rs` `idle_change_lines`; edge, read). This matches the misery line (13.10 deferral).
 - **Two AC proxies** (auditor, read). AC 11's `moved=0` world is a crew held in `Nap{u64::MAX}`, not a crew boxed in. AC 3's meal half compares Nap with Wander only, not AtFire.
 - **A doc comment for `reach_from` sits above `home_spot`** (`crates/sim-core/src/lib.rs:5640`; feature, read). Inserting `home_spot` split it.
+
+## Deferred from: code review round 2 of 13-11-idle-at-the-fire (2026-12-14)
+
+- **AC 9's reason is still "untraced"** (story patch-pass record; auditor, read). `stored` is 52 against `main`'s 60 on `two-hundred-on-256`. The 256² floors hold, and the record says honestly that the cause is not traced. This is P10's rework, left as recorded.
+- **Round-1 closure gaps with no named row** (`crates/sim-core/src/lib.rs:4067`; auditor, read). P1's item-on-route give-up line has no row. P12's push of a `ToFire`, `ToHome` or `Stroll` dwarf is not fixtured.
+- **After P2's drop, `gathering` is stale for the rest of the tick** (`lib.rs:4029-4037`; blind, read). It counts one dwarf too many, which is the safe direction, and it is right again the next tick.
+- **P2's path drop also covers `ToHome` and `Stroll`, but its comment and test name only the fire** (`lib.rs:4020-4037`; blind, read).
+- **A walking-in arrival or an exit-path walker reads `idle` on wait ticks** (`lib.rs:4055-4057`; blind, read). Pre-existing. P1 fixed this flicker for walks to the fire only.
+- **`reach_from` is an unbudgeted BFS that now runs in every `World::generate`** (`lib.rs:5629`, `:5716`; blind, read). It runs once per world, and `arrive` already ran the same BFS. Not timed.
+- **P8 is tested at one boundary only, and `hungry` can now show without `miserable`** (`crates/tui/src/view.rs:587-594`; edge, read). A refusal wider than `w` breaks out safely. `chars().count()` stands in for display width.
+- **`spawn_with_the_crew_held` drops saved paths but not jobs** (`crates/gui/tests/pixel_guard.rs:246-259`; edge, read). It holds only because no guard scenario has a job at tick 3. The full gate is green at `7833c713`.
+- **A fire stander pushed aside finishes his stand where the push leaves him, and reads `idle` while moved** (`lib.rs:4057`, `:4184`; feature, RAN). Dwarf 33 in the default fresh game was moved one cell and one level. This is the existing "pushed onto an exit path" NOTE, and it is cosmetic.

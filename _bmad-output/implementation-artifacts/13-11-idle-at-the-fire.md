@@ -269,6 +269,88 @@ Tags: severity, then the layer, then RAN or read. Three findings were dismissed:
 - [x] [Review][Defer] **W3. Two AC proxies** [`crates/simd/tests/bench.rs`, `crates/sim-core/tests/scenario.rs`; auditor; read] — deferred, LOW tail. AC 11's `moved=0` world is a crew held in `Nap{u64::MAX}`, not boxed in. AC 3's meal half compares Nap with Wander only.
 - [x] [Review][Defer] **W4. A doc comment for `reach_from` sits above `home_spot`** [`crates/sim-core/src/lib.rs:5640`; feature; read] — deferred, LOW tail.
 
+Round 2, 2026-12-14, `8e112b73..9d4b3acf` (the round-1 patch pass). Four layers, all completed, none timed out, and each ran cargo 1.97.1:
+- Blind Hunter (Sonnet, `sim-core/src`): 6 findings.
+- Edge Case Hunter (Sonnet, the shells and tests): 5 findings.
+- Acceptance Auditor (Opus): 9 findings, and the closure table the patch pass did not write. It re-ran rows 38, 42, 45 and 46 by hand; each failed on the assertion it claims.
+- Feature Auditor (Opus): 3 findings, from live wire taps at crew 200 and in the default fresh game.
+- Cost: $17.17 over 245 turns (subagents 77% of the tokens). Afterwards `reap-build-caches.sh --tmp-only --force` cleared 15 `/tmp` directories (16.4 GB) and freed 11.2 GB.
+
+**Delta against round 1.** No HIGH: 0 HIGH, 6 MED, 10 LOW. Two of these are rework: AC 14's text after D4/P13, and P10's AC 9 reason. Round 1's live defects are closed on the wire:
+- P1: 0 of 57,482 walks to the fire read `idle` (round 1: 5,188 of 7,237). The choice tick reads `idle` 0 of 108 times (round 1: 58 of 61).
+- D1/P11: 2 of 102 finished stands are off the ring (round 1: 37 of 61). Both are dwarves boxed in by the packed embark crew, which D1 allowed.
+- Stopping rule: every new finding is below HIGH, so the static audit ends here. The next spend is the D5 seat.
+
+Four dismissed:
+- `reach_from`'s detached doc comment, already W4.
+- The pinned counts in `a_dwarf_walking_to_the_fire_never_reads_idle`: the run is deterministic and the asserts still bite.
+- The sampling order in `wander_directions_are_not_constant`: its asserts still bite.
+- P7's "held" half passes on old code too: row 53 kills the "go" half, and the held half is a guard.
+
+- [x] [Review][Decision] **D6. Bench rows after the patch pass need a ruling (standing AC 10)** [`13-11-signoff/tick-bench-main-2c7ae9da.txt`; MED; blind + feature + auditor; RAN]
+  - `idle-two-hundred`'s +141% is now traced. Three layers turned P13 off, each in its own build, and read 0.094-0.100 ms. That matches `ef86c454`'s 0.092, so P11 adds nothing measurable.
+  - It is P13's embark walk-out, a start-up cost. `wander` spends 102 ms in ticks 0-500 and 31 ms in ticks 500-1,000, then about 0.03 ms a tick. In the walk-out there are 200 walks home, 506 re-plans round the crowd and 190 fallback searches.
+  - p99 went from 0.22 to about 1.0 ms, and the worst tick is about 4-5 ms. That is still inside Q7's 2 ms line for the mean, and NFR12 holds (`two-hundred-on-256` 5.35 ms against 25).
+  - `big-pile` is +10.6% beyond floor (+9.6% re-benched). It is new, it has no ruling, and it was not attributed (53% spread at HEAD).
+  - D3's `they-keep-coming` grew from +7.6% to +8.6%, and `two-hundred-on-256` from +2.0% to +3.3%. The `2c7ae9da` bench ran at load average 19.
+- [x] [Review][Decision] **D7. The fire ring is thin: about 2-3 dwarves stand at the fire while 7-8 of the 8 slots are held** [`lib.rs:3999-4002` (`FIRE_CAP` counts walkers), `home_spot`; MED; feature; RAN]
+  - A gather run lasts a median of about 780 ticks. Only 300 of those are the stand, so about 65% of the slots are held by dwarves still walking out from homes 10-40 cells away.
+  - Mean standers: 2.57 (max 6) at crew 200 over 12k ticks, and 1.88 (max 6) in the default fresh game. The tui `fire N` reads 2-3.
+  - This works as ruled (A4 plus P13), but the "crowd at the fire" may read as a few dwarves.
+
+**Wolf ruled D6-D7, 2026-12-14: "1 and 1".**
+- D6 (1): re-bench `big-pile` on a quiet box, then accept every row and record P13's walk-out as the cause. This becomes R6.
+- D7 (1): carry the thin ring to the D5 seat card as an explicit item for Wolf to judge by eye. This folds into R3.
+
+- [ ] [Review][Patch] **R1. AC 14 and Amendment 1 still say the embark crew keeps its spawn homes; D4/P13 overturned that** [story AC 14 (line ~154), Amendment 1's A2 deviation and run-4 notes; MED, rework; auditor; read]
+- [ ] [Review][Patch] **R2. Write the per-item closure table round 1's patch pass owed, and name a row for P11's hold side** [story Review Findings, `mutations/13-11.sh`; MED; auditor; RAN]
+  - The table is below, built by the Acceptance Auditor.
+  - P11's hold side is covered by its test. A `_ => {}` sabotage fails "still walking to the fire at 1000", but no row names it.
+- [ ] [Review][Patch] **R3. The D5 seat card is not ready: no run for D5's items, and the "What changed" text predates the amendment** [`13-11-signoff/vehicle-card.md:9-14`; MED; auditor; read]
+  - Add run 5 for D5's items:
+    - the fire-facing pose
+    - the nap pose
+    - the tui look, and whether the counts always show
+    - the gui fps beside 13.10's
+    - D7, if ruled to the seat
+  - Correct the stale lines: "within 5 cells of the cell he spawned on", "0 to 2 s", and "then stands where he got to".
+- [ ] [Review][Patch] **R6 (D6). Re-bench on a quiet box, then record every row as accepted, with P13's walk-out as the cause** [`13-11-signoff/`, story patch-pass record; MED; blind + feature + auditor; RAN]
+- [ ] [Review][Patch] **R4. File the channel-over-a-dug-cell defect as an issue, after a probe on `main`** [story line ~499; `bench.rs` `a_dig_the_sim_drops_without_work_is_not_counted_as_done`; LOW, latent silent failure; auditor; read]
+  - Found by running in the patch pass and recorded "found, not fixed (pre-existing)" with no issue. A channel over a cell already dug out never finishes: the mark stays and nobody claims it.
+  - The live-bug rule wants `bug` + `route:story`, with the reproduction in the issue.
+- [ ] [Review][Patch] **R5. The story record is behind the patch pass: AC 5 and the File List** [story AC 5, File List; LOW, in the record being edited; auditor; read]
+  - AC 5's window is 2,000 ticks since P13 (`LOCKSTEP_TICKS`, `scenario.rs:7586`), but the AC still says 1,000.
+  - The File List omits `mutations/13-4.sh` (row 4 re-pointed for P12) and the metrics files.
+- [x] [Review][Defer] **W5. AC 9's reason is still "untraced"** [story patch-pass record; LOW, rework of P10; auditor; read] — deferred, LOW tail. `stored` 52 against `main`'s 60; the 256² floors hold, and the record says so honestly.
+- [x] [Review][Defer] **W6. Round-1 closure gaps with no named row** [`lib.rs:4067`; LOW; auditor; read] — deferred, LOW tail.
+  - P1's item-on-route give-up line has no row.
+  - P12's push of a `ToFire`, `ToHome` or `Stroll` dwarf is not fixtured.
+- [x] [Review][Defer] **W7. After P2's drop, `gathering` is stale for the rest of the tick** [`lib.rs:4029-4037`; LOW; blind; read] — deferred, LOW tail. It over-counts by one, which is conservative, and it corrects itself next tick.
+- [x] [Review][Defer] **W8. P2's path drop also covers `ToHome` and `Stroll`, but its comment and test name only the fire** [`lib.rs:4020-4037`; LOW; blind; read] — deferred, LOW tail.
+- [x] [Review][Defer] **W9. A walking-in arrival or an exit-path walker reads `idle` on wait ticks** [`lib.rs:4055-4057`; LOW, pre-existing; blind; read] — deferred. P1's flicker, still open for walks other than to the fire.
+- [x] [Review][Defer] **W10. `reach_from` is an unbudgeted BFS that now runs in every `World::generate`** [`lib.rs:5629`, `:5716`; LOW; blind; read] — deferred, LOW tail. It runs once per world, and `arrive` already ran the same BFS.
+- [x] [Review][Defer] **W11. P8 is tested at one boundary only, and `hungry` can now show without `miserable`** [`crates/tui/src/view.rs:587-594`; LOW; edge; read] — deferred, LOW tail. A refusal wider than `w` breaks safely. `chars().count()` stands in for display width.
+- [x] [Review][Defer] **W12. `spawn_with_the_crew_held` drops paths but not jobs** [`crates/gui/tests/pixel_guard.rs:246-259`; LOW; edge; read] — deferred, LOW tail. The guard scenarios have no job at tick 3, and the full gate is green at `7833c713`.
+- [x] [Review][Defer] **W13. A fire stander pushed aside finishes his stand where the push leaves him, and reads `idle` while moved** [`lib.rs:4057`, `:4184`; LOW; feature; RAN] — deferred. This is the existing "pushed onto an exit path" NOTE, and it is cosmetic.
+
+**Closure table, round-1 patch pass** (rebuilt in round 2 by the Acceptance Auditor; R2 owes it in the patch pass's own words):
+
+| Item | Side fixed for | Side tested | Named fixture / sabotage | Closed? |
+|---|---|---|---|---|
+| P1 | walker reads `walk` (wait, choice tick, re-plan) | both: `ToFire` reads Walk, hold reads Idle | rows 40, 41, 42 (42 re-run) | Yes. Item-on-route line has no row (W6) |
+| P2 | misery drops the idle walk's path | `ToFire` drops it; the Wander exit path is kept | rows 43, 44 | Yes. `ToHome`/`Stroll` covered only by the shared condition (W8) |
+| P3 | a save missing `idle` is refused | the full save decodes (positive control) | row 48 | Yes, at sim decode |
+| P4 | per-tick idle determinism | two worlds compared | row 49 | Yes |
+| P5 | three states from an edited sim save | load equals never-saved | rows 50-52 | Yes |
+| P6 | bound comments | n/a (documentation) | none | Yes |
+| P7 | the fire-facing turn "goes" | go side | row 53 | Yes |
+| P8 | a count shown whole or not at all | both widths | row 54; 13-10 row 48 re-pointed | Yes |
+| P9 | re-run old rows | 13 of 16, then 3 survivors killed at `a5143b8e` | `mutate-rerun-2c7ae9da`, `mutate-survivors-a5143b8e` | Yes |
+| P10 | stale record | n/a | none | Partly (W5, R5) |
+| P11 (D1) | plans round the crowd | round side and hold side | row 45 (re-run); hold side by sabotage only | Yes; the hold side gets a row (R2) |
+| P12 (D2) | only a wanderer's home moves | Nap, AtFire, Wander at all three sites | rows 37-39 (38 re-run); 13-4 row 4 | Yes (W6) |
+| P13 (D4) | embark home spots | a ring exists / no ring (fallback) | rows 46 (re-run), 47; 3-2 and 5-1 re-pointed | Code yes; spec no (R1) |
+
 ## Amendment 1 (2026-12-07, from the seat): spread the idle crew -- KEPT (run 4, 2026-12-09)
 
 **What the seat found.** Run 1 (`a19d5071`): "it's a big mass of dwarves together so hard to say who is doing and what and when"; "200 dwarves next to fireplace is too much"; and "now it has looked overall the same for a two or more stories and hard to see what happens unless digging or cutting trees". Wolf ruled (2026-12-07) that the fix goes into 13.11 as an amendment, and named the four changes below as "most likely all of them but need to think more". **Nothing is coded until Wolf rules A1-A5.**
@@ -552,3 +634,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-11 | Code review round 1 (four layers, all completed): 5 decisions, 10 patches, 4 deferred, 3 dismissed. |
 | 2026-12-12 | Wolf ruled D1 1, D2 1, D3 1, D4 2, D5 1 (P11-P13 added). Patches left as action items for a fresh-session patch pass. Status → in-progress. |
 | 2026-12-13 | Review patch pass (claude-opus-5-5): P1-P13 landed (`f7879b01`..`a5143b8e`). Mutation rows 37-54 added. Five rows P13 left surviving pinned again, so every row is killed. `deep-pit`'s last mark re-timed. `idle-two-hundred` (+141%) and `big-pile` (+10%) grew beyond the floor since D3, for Wolf. Full gate RED at `5cef9094` (the pixel guards' crew hold leaked saved paths), fixed at `7833c713`; full gate GREEN at `7833c713`. Status stays in-progress: AC 13 and D5's seat sitting are owed. |
+| 2026-12-14 | Code review round 2 of the patch pass (four layers, all completed, no HIGH): 2 decisions (Wolf: D6 1, D7 1), 6 patches R1-R6 left as action items for a fresh-session patch pass, 9 deferred, 4 dismissed. The static audit stops; next is the D5 seat. Status stays in-progress. |

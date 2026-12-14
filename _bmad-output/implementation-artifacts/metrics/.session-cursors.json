@@ -3234,6 +3234,32 @@
     "output": 250092,
     "turns": 302
   },
+  "a7a0b586-7b38-4daf-b4cb-66b8c0d6d463.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 1351429,
+        "cache_read": 21266550,
+        "input": 444,
+        "output": 191411
+      },
+      "claude-sonnet-5-5": {
+        "cache_creation": 331157,
+        "cache_read": 2046939,
+        "input": 76,
+        "output": 31591
+      }
+    },
+    "cache_creation": 1682586,
+    "cache_read": 23313489,
+    "input": 520,
+    "last_ts": "2026-12-14T11:17:50.699Z",
+    "marked_at": null,
+    "output": 223002,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 245
+  },
   "a88ea5e6-284c-4264-b8b4-b088cea6dd21.jsonl": {
     "by_model": {
       "claude-opus-5-5": {
