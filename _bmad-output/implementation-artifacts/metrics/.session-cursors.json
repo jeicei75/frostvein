@@ -3075,6 +3075,26 @@
     "schema": 2,
     "turns": 211
   },
+  "9bcd9dba-d3f1-467a-beb9-e8f1ca81f652.jsonl": {
+    "by_model": {
+      "claude-opus-5-5": {
+        "cache_creation": 294126,
+        "cache_read": 16952519,
+        "input": 292,
+        "output": 87926
+      }
+    },
+    "cache_creation": 294126,
+    "cache_read": 16952519,
+    "input": 292,
+    "last_ts": "2026-12-14T11:54:30.759Z",
+    "marked_at": null,
+    "output": 87926,
+    "primary_only": false,
+    "quota_last": null,
+    "schema": 2,
+    "turns": 141
+  },
   "9e391552-d4b5-47ce-99d7-4a3eb48a85a3.jsonl": {
     "by_model": {
       "claude-opus-5-5": {

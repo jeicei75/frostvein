@@ -2929,6 +2929,8 @@ development_status:
   # GREEN at 7833c713. Stays in-progress: AC 13 + D5 seat sitting owed; round-2 review next.
   # 2026-12-14: review round 2 (no HIGH; audit stops): D6/D7 ruled, R1-R6 action items (records, bench, seat card,
   # one issue) for a fresh-session patch pass, then the D5 seat sitting. Stays in-progress.
+  # 2026-12-14: round-2 patch pass R1-R6 landed (ed73e7b0..5dfd26cc; records, row 55 KILLED, #248 filed, D6 bench
+  # accepted); no source change, no full gate (Wolf). Stays in-progress: D5 seat sitting (card run 5) owed, then the PR.
   # WANDER_RADIUS 3); re-take 13.6's AC 8 NFR12 baseline once idle dwarves wander.
   13-12-fires-burn-wood: backlog
   13-13-the-cold: backlog
