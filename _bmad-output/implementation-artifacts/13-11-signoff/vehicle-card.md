@@ -6,12 +6,13 @@ One run on the branch `story-13-11-idle-at-the-fire`: a fresh game with no order
 
 A dwarf with no job now has an idle life. Your Q2 numbers ship as written, and the timing gets tuned later.
 
-- **Wander.** He strolls within 5 cells of the cell he spawned on (each dwarf has his own spot, not the camp's).
-  He takes ramps up and down like any walk (#186), and pauses a seeded 0 to 2 s (at Normal) after each step, so
-  no two dwarves keep one rhythm.
+- **Wander.** Every dwarf, the first five included, has his own home spot 10 to 40 cells round the camp, and
+  strolls within 8 cells of it. He takes ramps up and down like any walk (#186). A stroll is 2 to 25 cells, then
+  he lingers 1 to 40 s (at Normal); both lengths are his own each time, mostly short, some long.
 - **Gather at the fire.** Now and then (25% of the choices, every 300 ticks) a dwarf within 48 cells of the
-  campfire walks to it and stands near it for 300 ticks. When the ring round the fire is full, a newcomer waits
-  up to 100 ticks for a gap, then stands where he got to.
+  campfire walks to it and stands near it for 300 ticks. At most 8 walk to or stand by the fire at once; when it
+  is full, a dwarf who would have gone wanders instead. One blocked on his way waits up to 100 ticks, then walks
+  round the dwarves in his way, and stands where he got to only if there is no way round.
 - **Nap.** Now and then (15%) he naps where he stands for 300 ticks.
 - After a stand by the fire or a nap he always wanders a full spell, so he never rests twice in a row.
 - **Work comes first.** Any job ends the activity on the tick he would have taken it anyway: a napper wakes for a
@@ -101,6 +102,50 @@ Same commands, no orders, fast4x and Normal, while the crew grows past 50 or so.
 **T2. Are the long walks long enough, or too long (a crowd always on the move)?**
 
 **T3. Keep it, change it, or drop it?**
+
+## Run 5: after the review (D5, AC 13)
+
+The review patches, on top of run 4:
+
+- **The first five get home spots too** (round 1's D4). A fresh game starts with them walking out from the camp
+  to their spots, 10 to 40 cells away; they are no longer the starting party by the fire.
+- **A dwarf walking to the fire reads as walking**, never `idle`, so he does not turn to the fire mid-walk.
+- **A dwarf blocked on his way to the fire walks round** the dwarves in his way before he gives up (round 1's D1).
+- **A resting or walking dwarf pushed aside keeps his home**; only a wanderer's moves.
+- **The tui status counts show whole or not at all** at narrow widths (`nap 12` never reads `nap 1`).
+
+Same commands as run 1, with the perf log named for this run:
+
+```bash
+# WSL, from the repo, at the branch HEAD
+cargo build --release -p simd
+target/release/simd 7451
+```
+
+```powershell
+# PowerShell, from D:\Workspace\frostvein
+.\scripts\launch-gui.ps1 -GuiArgs @('--subdiv','4','--perf-log','D:\Workspace\frostvein\.bin\13-11-seat-run5.csv')
+```
+
+Give no orders. fast4x and Normal, while the crew grows past 50 or so. The tui in a second WSL window:
+`cargo run --release -p tui`, once at your usual width and once at 80 columns.
+
+**U1. The fire-facing pose. Do the dwarves standing by the fire face it, and does one walking there look like any
+walker?** (Run 1's Q3 was "no idea": it was never seen in a crowd.)
+
+**U2. The nap pose. Can you tell a napping dwarf, lying on his back, at your usual zoom?**
+
+**U3. The tui. Do the `z`, the roster words (`napping`, `by the fire`) and the `fire F  nap N` counts read? The
+counts always show while the map holds a dwarf, `fire 0  nap 0` included: keep that, or show them only when
+someone is idle?**
+
+**U4. The ring at the fire (round 2's D7).** By measurement about 2 to 3 dwarves stand at the fire at once
+(mean 2.6 at crew 200, 1.9 in the fresh game; at most 6), because most of the 8 places are held by dwarves still
+walking there from homes 10 to 40 cells out. The tui `fire F` count reads 2 to 3. **Does that read as a crowd at
+the fire, or too few?** Numbers are tuned later (your Q2 ruling); this asks only whether the look is right.
+
+**U5. The gui frame rate.** The perf log `.bin\13-11-seat-run5.csv` goes beside 13.10's `.bin\13-10-seat-fresh.csv`
+(NFR13). Did the frame rate feel any different from 13.10's fresh game?
 
 ## Questions
 
