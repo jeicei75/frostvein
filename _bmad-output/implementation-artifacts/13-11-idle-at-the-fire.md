@@ -127,7 +127,7 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 4. **Two hundred idle dwarves move (#227).** On `scenarios/idle-two-hundred.json` (Q7):
    - every dwarf changes tile at least once in the 3,000 ticks: the end line reads `moved=200` (today 0 of 200 move);
    - no dwarf stays on one tile longer than `IDLE_STILL_BOUND`, a constant the test names from its measured reading plus a margin.
-5. **No lockstep.** On the same world over 1,000 ticks, take each dwarf's tile changes made while its activity is wander. No two dwarves with at least 10 such steps made them on the same ticks. (Today every pair of stepping dwarves with equal `id % 10` does.)
+5. **No lockstep.** On the same world over 2,000 ticks (`LOCKSTEP_TICKS`; 1,000 until review P13, whose embark walk-out is not wander steps), take each dwarf's tile changes made while its activity is wander. No two dwarves with at least 10 such steps made them on the same ticks. (Today every pair of stepping dwarves with equal `id % 10` does.)
 6. **A crowd at the fire (FR49).**
    - With 200 dwarves all sent to gather (a sim-written save with every dwarf's `idle` edited to `ToFire`), no tile ever holds two dwarves.
    - A gatherer that has waited `ARRIVAL_PATIENCE_TICKS` ticks in a row on an occupied tile holds where it stands, and every dwarf is holding by `CROWD_SETTLE_BOUND`.
@@ -151,7 +151,7 @@ Each question has a recommendation, and the ACs and Tasks are written for it. A 
 13. **The seat (FR66, standing AC 16, 17).** In a fresh game with no orders, Wolf watches the idle crew while it grows, and his judgement against "not boring when not actively doing anything" is recorded in his words. Numbers changed at the seat stay under the hard stop: two rounds, then back to Wolf. The gui frame rate is recorded beside 13.10's reading.
 14. **The crew spreads (Amendment 1, A1-A4).**
     - A gatherer keeps his home and walks back to it after his stand; beyond `WANDER_LEASH` a wanderer walks home first (A1). simd's load validator refuses a walk home that has waited out `ARRIVAL_PATIENCE_TICKS`.
-    - Each arrival walks in to his own seeded home spot round the camp; the embark crew keeps its spawn homes (A2).
+    - Every dwarf gets his own seeded home spot round the camp (A2): an arrival walks in to his, and the embark crew walks out to theirs from the spawn (review D4/P13; the A2 draft as written). The spawn cell is home only on a world with no room for that ring.
     - The wander leash is `WANDER_LEASH` 8, split from the walk-in and fire goal box's `WANDER_RADIUS` 3 (A3).
     - At most `FIRE_CAP` 8 dwarves walk to or stand by the fire, counting both (A4).
 15. **Each dwarf keeps his own tempo (runs 2-4).**
@@ -375,7 +375,7 @@ Once ruled: new ACs and tasks here, the implementer asked, code + tests + mutati
 
 **Wolf, 2026-12-07: "ok well let's try those and then decide".** Built as a trial for the seat in `ab5330b7` (implementer claude-opus-5-5, as ruled at Task 0). A1-A4 as drafted, A5 kept (48), with these choices:
 
-- **A2, one deviation for Wolf to rule:** only arrivals get a home spot. The embark crew keeps its spawn homes by the fire, the starting party. Scattering them too made them start every game walking up to 40 cells away; then a hauler was far off when the first job appeared, and every fresh-world test built on the five-dwarf crew moved (four failed on timing alone).
+- **A2, one deviation for Wolf to rule:** only arrivals get a home spot. The embark crew keeps its spawn homes by the fire, the starting party. Scattering them too made them start every game walking up to 40 cells away; then a hauler was far off when the first job appeared, and every fresh-world test built on the five-dwarf crew moved (four failed on timing alone). *(Overturned in review round 1: Wolf ruled D4 (2), the embark crew gets seeded home spots too, as A2 was drafted; landed as P13 in `9f9e59db`, the moved fresh-world tests re-pinned with reasons.)*
 - **A1:** only a plain wanderer's path moves his home; a walk to the fire, a stand, a nap or a walk home never does. Beyond his leash a dwarf walks home (new `Idle::ToHome { waited }`, saved, `None` on the wire, refused by simd past the patience). A walk home blocked past the patience keeps the home and plans again round the dwarves standing in the way. (A first cut gave the home up there; the arrivals test caught a dwarf then living 3 cells from the camp.)
 - **A3:** `WANDER_LEASH` 8 for the wander step and the walk-home trigger; `WANDER_RADIUS` stays 3 for the walk-in and fire goal boxes.
 - **A4:** `FIRE_CAP` 8 counts dwarves walking to or standing by the fire (one count over every campfire; there is one).
@@ -401,7 +401,7 @@ New test `a_wanderer_strolls_a_few_cells_then_lingers_a_varied_while` (replaces 
 
 Re-pinned, reasons beside each: the stroll test (ranges 1-25 cells and 20-410 ticks, plus a 2-cell and a 15+ stroll, a linger under 2 s and one over 29 s, over 400 moves); the busy crew's left mark (68,63,9) to none (all 25 clear, as on `main`); the cage sweep's islands none to (6,4,2), (11,4,4) (each a stone on three sides and a dwarf resting on the way out, a cage that opens), `UNFINISHED` to four (two slow, finished t4,003 and t7,474) and `UNFINISHED_LATE` none to (0,6,1) (#187's loop) and (6,4,1) (#182 mode ii). Rows 5 and 5b re-pointed, 5c and 5d new; NOT run.
 
-**Run 4 (`0519b28a`), Wolf:** "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". **Kept**, A1-A4 and the stroll with skewed lengths; the lengths are tuned later (Q2's ruling stands). The A2 deviation (the embark crew keeps its homes by the fire) went through runs 2-4 with no word against it: it stays, recorded as kept at the seat, not as a separate ruling. ACs 14-16 and Tasks 11-13 below are the amendment's.
+**Run 4 (`0519b28a`), Wolf:** "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". **Kept**, A1-A4 and the stroll with skewed lengths; the lengths are tuned later (Q2's ruling stands). The A2 deviation (the embark crew keeps its homes by the fire) went through runs 2-4 with no word against it: it stays, recorded as kept at the seat, not as a separate ruling. *(Overturned in review round 1: D4 ruled that silence is not a ruling, and P13 gave the embark crew home spots too. Run 5 on the seat card is the first sitting on that code.)* ACs 14-16 and Tasks 11-13 below are the amendment's.
 
 **Amendment 1 kept at run 4 (2026-12-09).** Tasks 12-13 done; full gate GREEN at `86651cb7`. Owed: review.
 
@@ -611,10 +611,11 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - `crates/tui/src/palette.rs`, `crates/tui/src/view.rs`, `crates/tui/tests/client.rs`
 - `crates/gui/src/appearance.rs`, `crates/gui/src/project.rs`, `crates/gui/src/ingest.rs`, `crates/gui/src/capture.rs`, `crates/gui/tests/headless.rs`, `crates/gui/tests/capture.rs`, `crates/gui/tests/pixel_guard.rs`
 - NEW `scenarios/idle-two-hundred.json`; `scenarios/saves/{12-11-dig-loop-patched,12-12-seat-loop,12-12-seat-slow,no-food}.save`
-- NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-8,13-10}.sh`
+- NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-4,13-8,13-10}.sh` (13-4 row 4 re-pointed for review P12)
 - NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`; review patch pass: `mutate-13-11-2c7ae9da.txt`, `mutate-rerun-2c7ae9da.txt`, `mutate-survivors-a5143b8e.txt`, `state-head-2c7ae9da.txt`, `state-head-a5143b8e.txt`, `tick-bench-main-2c7ae9da.txt`, `tick-bench-main-a5143b8e-deep-pit.txt`, `tick-bench-main-a5143b8e-confirm.txt`, `gate-full-5cef9094.txt`, `gate-full-7833c713.txt`, `prototypes/rerun-rows-review.sh`, `prototypes/rerun-survivors.sh`
 - `scenarios/deep-pit.json` (last mark re-timed, review patch pass)
-- `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`, `deferred-work.md`
+- `_bmad-output/implementation-artifacts/metrics/13-11-idle-at-the-fire.md`, `metrics/.session-cursors.json`
 
 ## Change Log
 
