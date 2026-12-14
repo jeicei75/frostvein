@@ -483,3 +483,11 @@ old = '            if status.chars().count() + count.chars().count() > usize::fr
 assert s.count(old) == 1
 p.write_text(s.replace(old, ''))
 PY
+
+mutation "55 a gatherer with no way round never holds (review D1/P11, the hold side; round 2 R2)" sim-core a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '                                        _ => {\n                                            end_gather_walk(&mut idle, tick);\n                                            *state = JobState::Idle;\n                                        }\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '                                        _ => {}\n'))
+PY

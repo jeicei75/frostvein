@@ -578,6 +578,22 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - **Full gate at `5cef9094`: RED** (`gate-full-5cef9094.txt`, 2,354 s). Two pixel guards failed, as at `ef86c454`: bloom read rise 5 against its floor of 6, and select read margin 0.028 against 0.03. The cause is in the test. `spawn_with_the_crew_held` set every dwarf `AtFire` but kept each one's saved `path`, and a loaded dwarf walks his path out. The save lands on tick 3, mid-walk for dwarves 0-2. Probed with a held save at tick 80: dwarves 0-2 still moved on the last green build (`86651cb7`, short strolls) and on HEAD (walks out to home spots, 7 cells for dwarf 0). With paths dropped, all five stood still. So the Amendment 1 hold never held a dwarf saved mid-walk. Moving dwarf 2 alone to the old build's cell left the select margins unchanged to four decimals.
   - Fix (`7833c713`): the hold drops saved paths. No bar moved. Bloom reads rise 11 (floor 6); DoF 2.891 (bar 2.5; it was 2.775). The select windows go back to dev's shared (640,314,656,330), the best of a scan of shared 16x16 windows: shipped 0.055 / 0.049, every tunic painted red 0.004 / −0.012 (a scratch build). DoF's 0.651 focus sabotage was not re-run: the bar did not move, and the shipped ratio rose.
 - **Full gate at `7833c713`: GREEN** (`gate-full-7833c713.txt`, 2,499 s, `RUST_TEST_THREADS=1`).
+- **Closure table, round 1** (owed by this pass and written in round 2's patch pass, R2; the Acceptance Auditor's rebuild under Review Findings agrees with it row for row). Fixture = the old-world state the test builds:
+
+  | Item | Side fixed for | Side tested | Named pre-existing-state fixture | Rows |
+  |---|---|---|---|---|
+  | P1 | a walker to the fire reads `walk` | both: walk reads `Walk`; the hold at the end reads `Idle` | `a_blocked_gatherer_walks_round_..._no_way_round` (a gatherer behind a dwarf who never moves); `a_re_planned_walk_to_the_fire_reads_walking` (a `ToFire` with its `Path` wiped, as `clear_paths` leaves him); `a_dwarf_walking_to_the_fire_never_reads_idle` (the choice tick) | 40, 41, 42 |
+  | P2 | misery drops the idle walk's path | both: a `ToFire` drops it; a miserable wanderer's exit path is kept (13.8) | `a_walk_to_the_fire_ends_where_misery_finds_him` (a gatherer mid-walk in `room_and_tunnel`, hunger turned on) | 43, 44 |
+  | P3 | a save missing `idle` is refused | both: the full save decodes (control) | `a_save_missing_the_idle_key_does_not_decode` (a sim-written save with `idle` taken out, the pre-13.11 shape) | 48 |
+  | P4 | the same seed gives the same `idle` every tick | two worlds side by side | `same_seed_and_commands_give_the_same_idle_every_tick` | 49 |
+  | P5 | a save mid-activity loads identically | each state alone | `a_world_saved_mid_idle_activity_loads_and_steps_identically` (a sim-written save edited to `ToFire`, `AtFire`, `Nap`) | 50-52 |
+  | P7 | the fire-facing turn goes | the go side (held side is a guard) | `a_dwarf_by_the_fire_faces_it` | 53 |
+  | P8 | a count shows whole or not at all | both widths | `a_status_count_shows_whole_or_not_at_all` (the 80-column line that read `fire 7  n`) | 54; 13-10 row 48 |
+  | P11 | a blocked gatherer plans round the crowd | both: round side (an open room) and hold side (`room_and_tunnel`, one wide) | `a_blocked_gatherer_walks_round_..._no_way_round` (a gatherer seven cells out behind a dwarf who never moves) | 45, **55 (new in round 2, R2)** |
+  | P12 | only a wanderer's home moves | `Nap`, `AtFire` and `Wander` at all three push sites | `a_push_moves_only_a_wanderers_home` | 37-39; 13-4 row 4 |
+  | P13 | the embark crew gets home spots | both: a ring exists; a world with no ring cell (fallback) | `the_embark_crew_gets_home_spots_round_the_camp_and_walks_out_to_them` (the default fresh world); `a_home_spot_needs_a_cell_on_the_ring` | 46, 47; 3-2 and 5-1 re-pointed |
+  | P6, P9, P10 | records and re-runs | n/a | none | P9: `mutate-rerun-2c7ae9da`, `mutate-survivors-a5143b8e` |
+
 - **Found, not fixed (pre-existing):** a channel over a cell already dug out is never finished. Its mark stays (still there at t1,500) and nobody claims it. Seen while re-pinning `a_dig_the_sim_drops_without_work_is_not_counted_as_done`, whose dig mark now lands a tick after the channel.
 
 ### Completion Notes List
