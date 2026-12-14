@@ -302,11 +302,11 @@ Four dismissed:
 - D6 (1): re-bench `big-pile` on a quiet box, then accept every row and record P13's walk-out as the cause. This becomes R6.
 - D7 (1): carry the thin ring to the D5 seat card as an explicit item for Wolf to judge by eye. This folds into R3.
 
-- [ ] [Review][Patch] **R1. AC 14 and Amendment 1 still say the embark crew keeps its spawn homes; D4/P13 overturned that** [story AC 14 (line ~154), Amendment 1's A2 deviation and run-4 notes; MED, rework; auditor; read]
-- [ ] [Review][Patch] **R2. Write the per-item closure table round 1's patch pass owed, and name a row for P11's hold side** [story Review Findings, `mutations/13-11.sh`; MED; auditor; RAN]
+- [x] [Review][Patch] **R1. AC 14 and Amendment 1 still say the embark crew keeps its spawn homes; D4/P13 overturned that** [story AC 14 (line ~154), Amendment 1's A2 deviation and run-4 notes; MED, rework; auditor; read] — landed `f3551117`
+- [x] [Review][Patch] **R2. Write the per-item closure table round 1's patch pass owed, and name a row for P11's hold side** [story Review Findings, `mutations/13-11.sh`; MED; auditor; RAN] — landed `fb4ce540`; row 55 KILLED
   - The table is below, built by the Acceptance Auditor.
   - P11's hold side is covered by its test. A `_ => {}` sabotage fails "still walking to the fire at 1000", but no row names it.
-- [ ] [Review][Patch] **R3. The D5 seat card is not ready: no run for D5's items, and the "What changed" text predates the amendment** [`13-11-signoff/vehicle-card.md:9-14`; MED; auditor; read]
+- [x] [Review][Patch] **R3. The D5 seat card is not ready: no run for D5's items, and the "What changed" text predates the amendment** [`13-11-signoff/vehicle-card.md:9-14`; MED; auditor; read] — landed `ed73e7b0`
   - Add run 5 for D5's items:
     - the fire-facing pose
     - the nap pose
@@ -314,11 +314,11 @@ Four dismissed:
     - the gui fps beside 13.10's
     - D7, if ruled to the seat
   - Correct the stale lines: "within 5 cells of the cell he spawned on", "0 to 2 s", and "then stands where he got to".
-- [ ] [Review][Patch] **R6 (D6). Re-bench on a quiet box, then record every row as accepted, with P13's walk-out as the cause** [`13-11-signoff/`, story patch-pass record; MED; blind + feature + auditor; RAN]
-- [ ] [Review][Patch] **R4. File the channel-over-a-dug-cell defect as an issue, after a probe on `main`** [story line ~499; `bench.rs` `a_dig_the_sim_drops_without_work_is_not_counted_as_done`; LOW, latent silent failure; auditor; read]
+- [x] [Review][Patch] **R6 (D6). Re-bench on a quiet box, then record every row as accepted, with P13's walk-out as the cause** [`13-11-signoff/`, story patch-pass record; MED; blind + feature + auditor; RAN] — landed in this record; `big-pile` +10.3%, accepted
+- [x] [Review][Patch] **R4. File the channel-over-a-dug-cell defect as an issue, after a probe on `main`** [story line ~499; `bench.rs` `a_dig_the_sim_drops_without_work_is_not_counted_as_done`; LOW, latent silent failure; auditor; read] — landed: #248, pre-existing on `main`
   - Found by running in the patch pass and recorded "found, not fixed (pre-existing)" with no issue. A channel over a cell already dug out never finishes: the mark stays and nobody claims it.
   - The live-bug rule wants `bug` + `route:story`, with the reproduction in the issue.
-- [ ] [Review][Patch] **R5. The story record is behind the patch pass: AC 5 and the File List** [story AC 5, File List; LOW, in the record being edited; auditor; read]
+- [x] [Review][Patch] **R5. The story record is behind the patch pass: AC 5 and the File List** [story AC 5, File List; LOW, in the record being edited; auditor; read] — landed `f3551117`
   - AC 5's window is 2,000 ticks since P13 (`LOCKSTEP_TICKS`, `scenario.rs:7586`), but the AC still says 1,000.
   - The File List omits `mutations/13-4.sh` (row 4 re-pointed for P12) and the metrics files.
 - [x] [Review][Defer] **W5. AC 9's reason is still "untraced"** [story patch-pass record; LOW, rework of P10; auditor; read] — deferred, LOW tail. `stored` 52 against `main`'s 60; the 256² floors hold, and the record says so honestly.
@@ -594,7 +594,29 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
   | P13 | the embark crew gets home spots | both: a ring exists; a world with no ring cell (fallback) | `the_embark_crew_gets_home_spots_round_the_camp_and_walks_out_to_them` (the default fresh world); `a_home_spot_needs_a_cell_on_the_ring` | 46, 47; 3-2 and 5-1 re-pointed |
   | P6, P9, P10 | records and re-runs | n/a | none | P9: `mutate-rerun-2c7ae9da`, `mutate-survivors-a5143b8e` |
 
-- **Found, not fixed (pre-existing):** a channel over a cell already dug out is never finished. Its mark stays (still there at t1,500) and nobody claims it. Seen while re-pinning `a_dig_the_sim_drops_without_work_is_not_counted_as_done`, whose dig mark now lands a tick after the channel.
+- **Found, not fixed (pre-existing):** a channel over a cell already dug out is never finished. Its mark stays (still there at t1,500) and nobody claims it. Seen while re-pinning `a_dig_the_sim_drops_without_work_is_not_counted_as_done`, whose dig mark now lands a tick after the channel. *(Round 2, R4: probed on `main` `91a58410`, same result; filed as #248.)*
+
+#### Round-2 patch pass (2026-12-14, claude-opus-5-5, R1-R6)
+
+Only records changed in this pass, plus one mutation row, one bench and one issue; no source line moved (sim code as `a5143b8e`). Wolf ruled no full gate for it (last full gate GREEN at `7833c713`; every commit since is records or a test comment). Commits: `e8f36036` (the round-2 review record), `ed73e7b0` (R3), `f3551117` (R1, R5), `fb4ce540` (R2), then this record (R4, R6).
+
+- **R1.** AC 14, Amendment 1's A2 deviation and its run-4 note now say the embark crew gets home spots too (D4/P13); the original text stays, marked overturned.
+- **R2.** Round 1's closure table is written above, in the round-1 patch-pass record. New row 55 (P11's hold side: the no-way-round arm emptied) is KILLED by `a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round` at its tunnel half, panic `still walking to the fire at 1000` (`mutate-row-55-fb4ce540.txt`, `prototypes/rerun-row-55.sh`). `audit-mutations.py`: 1,212 rows, every literal matches.
+- **R3.** The seat card has run 5 for D5 (U1 fire-facing pose, U2 nap pose, U3 the tui and whether the counts always show, U4 D7's thin ring, U5 the gui fps against 13.10's `.bin\13-10-seat-fresh.csv`; 13.10 recorded no fps figure in the repo). Its "What changed" lines now match the kept code: home spots 10-40 cells round the camp, strolls within 8, stroll 2-25 cells and linger 1-40 s, the fire capped at 8 and a blocked gatherer walking round.
+- **R4.** The channel left over a dug-out cell is pre-existing: on `main` and on HEAD, a dig at t5 and a channel over it at t6 with one miner end `marks=1 cells=1 done=dig:1` at t1,500 and t4,000 (the dig alone ends `marks=0`). A channel designated after the cell is open is refused at designation, so only a pending channel that loses the race is left. Filed #248 (`bug`, `route:story`), with the scenario.
+- **R5.** AC 5 reads 2,000 ticks (`LOCKSTEP_TICKS`, P13). The File List adds `mutations/13-4.sh`, `deferred-work.md` and the metrics files.
+- **R6 (D6).** Re-bench (`tick-bench-main-e8f36036-quiet.txt`, `RUNS=5`, `91a58410` vs `e8f36036`, nothing else running; load 5.7 at start from the bench's own builds, 2.2 over 15 min): `big-pile` 0.0387 to 0.0427 ms, **+10.3% BEYOND FLOOR** (control +0.9%, floors 7-8%); `idle-two-hundred` 0.054 to 0.131 ms, +141.2% (control +0.4%). `big-pile` reads +9.6% to +10.6% over three benches, so the growth is real, not load. **Accepted, every row (D6).** Cause: P13's embark walk-out. For `idle-two-hundred` that is traced (round 2: P13 off reads 0.094-0.100 ms, `ef86c454`'s 0.092); for `big-pile` it is recorded by the ruling and was not traced on its own. All rows stay far under NFR12 (`two-hundred-on-256` 5.35 ms against 25) and Q7's 2 ms line.
+
+**Closure table, round 2:**
+
+| Item | Side fixed for | Side tested | Named pre-existing-state fixture | Rework? |
+|---|---|---|---|---|
+| R1 | the spec says what P13 did | the code: rows 46, 47 KILLED at round 1 (P13's both sides) | n/a (record) | REWORK (D4/P13 text) |
+| R2 | P11's hold side has a named row | the hold side: row 55 KILLED at the tunnel half's assert; the round side stays row 45 | `room_and_tunnel` (one wide, no way round) with a gatherer behind a dwarf who never moves, `gatherer_behind_a_fixed_blocker` | REWORK (round 1's missing table) |
+| R3 | the card matches the kept code | read against the code's constants (`WANDER_LEASH` 8, `STROLL_STEPS`, `LINGER_TICKS`, `FIRE_CAP` 8) | n/a (record; the seat is its test) | no |
+| R4 | the defect is filed | both builds: `main` `91a58410` (the old world) and HEAD; control: the dig alone | `dig-then-channel` scenario on the `one-dig` world (in #248) | no |
+| R5 | AC 5 and the File List match the code | `LOCKSTEP_TICKS` read at `scenario.rs:7586`; File List against `git log 91a58410..HEAD --name-only` | n/a (record) | REWORK (P10's record) |
+| R6 | D6's rows are ruled | `main` vs HEAD with a shuffled-layout control | `91a58410` (`main`) as base | no |
 
 ### Completion Notes List
 
@@ -628,7 +650,7 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 - `crates/gui/src/appearance.rs`, `crates/gui/src/project.rs`, `crates/gui/src/ingest.rs`, `crates/gui/src/capture.rs`, `crates/gui/tests/headless.rs`, `crates/gui/tests/capture.rs`, `crates/gui/tests/pixel_guard.rs`
 - NEW `scenarios/idle-two-hundred.json`; `scenarios/saves/{12-11-dig-loop-patched,12-12-seat-loop,12-12-seat-slow,no-food}.save`
 - NEW `_bmad-output/implementation-artifacts/mutations/13-11.sh`; re-pointed rows in `mutations/{2-2-dwarves-wander-the-frost,3-2-the-dig,5-1-the-world-grows-things-that-glow,74-dwarves-path-through-fire,12-2,13-4,13-8,13-10}.sh` (13-4 row 4 re-pointed for review P12)
-- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`; review patch pass: `mutate-13-11-2c7ae9da.txt`, `mutate-rerun-2c7ae9da.txt`, `mutate-survivors-a5143b8e.txt`, `state-head-2c7ae9da.txt`, `state-head-a5143b8e.txt`, `tick-bench-main-2c7ae9da.txt`, `tick-bench-main-a5143b8e-deep-pit.txt`, `tick-bench-main-a5143b8e-confirm.txt`, `gate-full-5cef9094.txt`, `gate-full-7833c713.txt`, `prototypes/rerun-rows-review.sh`, `prototypes/rerun-survivors.sh`
+- NEW `_bmad-output/implementation-artifacts/13-11-signoff/`: `vehicle-card.md`, `state-main-91a58410.txt`, `state-head-3d385251.txt`, `tick-bench-main-3d385251.txt`, `mutate-13-11-0fa7e7d7.txt`, `mutate-rerun-0fa7e7d7.txt`, `mutate-leash-873e632f.txt`, `gate-full-873e632f.txt`, `gate-full-f662a51b.txt`; Amendment 1 (added in the review patch pass): `mutate-13-11-6115da95.txt`, `mutate-rerun-6115da95.txt`, `mutate-survivors-d467380f.txt`, `state-head-ef86c454.txt`, `tick-bench-main-ef86c454.txt`, `gate-full-ef86c454.txt`, `gate-full-86651cb7.txt`; review patch pass: `mutate-13-11-2c7ae9da.txt`, `mutate-rerun-2c7ae9da.txt`, `mutate-survivors-a5143b8e.txt`, `state-head-2c7ae9da.txt`, `state-head-a5143b8e.txt`, `tick-bench-main-2c7ae9da.txt`, `tick-bench-main-a5143b8e-deep-pit.txt`, `tick-bench-main-a5143b8e-confirm.txt`, `gate-full-5cef9094.txt`, `gate-full-7833c713.txt`, `prototypes/rerun-rows-review.sh`, `prototypes/rerun-survivors.sh`; round-2 patch pass: `tick-bench-main-e8f36036-quiet.txt`, `mutate-row-55-fb4ce540.txt`, `prototypes/rerun-row-55.sh`
 - `scenarios/deep-pit.json` (last mark re-timed, review patch pass)
 - `_bmad-output/implementation-artifacts/13-11-idle-at-the-fire.md`, `sprint-status.yaml`, `deferred-work.md`
 - `_bmad-output/implementation-artifacts/metrics/13-11-idle-at-the-fire.md`, `metrics/.session-cursors.json`
@@ -652,3 +674,4 @@ claude-opus-5-5 (Claude Code, direct, in the session that created the story), as
 | 2026-12-12 | Wolf ruled D1 1, D2 1, D3 1, D4 2, D5 1 (P11-P13 added). Patches left as action items for a fresh-session patch pass. Status → in-progress. |
 | 2026-12-13 | Review patch pass (claude-opus-5-5): P1-P13 landed (`f7879b01`..`a5143b8e`). Mutation rows 37-54 added. Five rows P13 left surviving pinned again, so every row is killed. `deep-pit`'s last mark re-timed. `idle-two-hundred` (+141%) and `big-pile` (+10%) grew beyond the floor since D3, for Wolf. Full gate RED at `5cef9094` (the pixel guards' crew hold leaked saved paths), fixed at `7833c713`; full gate GREEN at `7833c713`. Status stays in-progress: AC 13 and D5's seat sitting are owed. |
 | 2026-12-14 | Code review round 2 of the patch pass (four layers, all completed, no HIGH): 2 decisions (Wolf: D6 1, D7 1), 6 patches R1-R6 left as action items for a fresh-session patch pass, 9 deferred, 4 dismissed. The static audit stops; next is the D5 seat. Status stays in-progress. |
+| 2026-12-14 | Round-2 patch pass (claude-opus-5-5): R1-R6 landed (`ed73e7b0`..this record). Records brought up to P13; row 55 for P11's hold side KILLED; seat card run 5 for D5 and D7; the channel-over-a-dug-cell defect probed pre-existing on `main` and filed #248; D6's re-bench: `big-pile` +10.3%, accepted with every row. No source change, no full gate (Wolf). Status stays in-progress: AC 13 and the D5 seat sitting are owed. |

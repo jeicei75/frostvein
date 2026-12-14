@@ -1,0 +1,10 @@
+mutate.sh: capping cargo at 11 jobs (23 GB / 32 cores)
+
+=== 55 a gatherer with no way round never holds (review D1/P11, the hold side; round 2 R2) ===
+thread 'tests::a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round' (394571) panicked at crates/sim-core/src/lib.rs:10924:13:
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 143 filtered out; finished in 0.05s
+
+================ MUTATION RESULTS ================
+55 a gatherer with no way round never holds (review D1/P11, the hold side; round 2 R2) KILLED
+
+All mutations killed.

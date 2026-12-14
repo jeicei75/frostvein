@@ -1,0 +1,10 @@
+# RUNS=5 scripts/tick-bench.sh main HEAD scenarios/big-pile.json scenarios/idle-two-hundred.json (HEAD e8f36036; sim code as a5143b8e) -- round 2 R6, box otherwise idle
+exit 0
+base 91a5841042ecb9854af4cc99ab672ced271e9354
+head e8f36036ad46afe719e11e191f94549311a3513e
+control: base again, functions shuffled (--shuffle-sections=*=1)
+runs 5 per build, interleaved; load before: 5.67, 3.68, 2.24
+scenario                  base_ms    head_ms    delta  control base_floor head_floor  ctl_floor  state  verdict
+big-pile                   0.0387     0.0427   +10.3%    +0.9%       8.3%       7.3%       8.2%  differ BEYOND FLOOR
+idle-two-hundred           0.0542     0.1308  +141.2%    +0.4%      10.3%       7.3%       3.1%  differ BEYOND FLOOR
+load after: 4.87, 3.60, 2.24
