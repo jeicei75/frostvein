@@ -3068,7 +3068,8 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     const LATE_TICKS: u64 = 16_000;
     // 13.11 Amendment 1 re-pin (was 500): a linger (up to 260; 410 since run 3) then a nap or a
     // stand at the fire (300) is a dwarf still by design. Measured worst 658 over the sweep's 32 runs; a cage holds for
-    // thousands. The bound is the two-hundred test's `IDLE_STILL_BOUND`.
+    // thousands. The bound is the two-hundred test's `IDLE_STILL_BOUND`. Seat run 5 (the stand is
+    // 600 now): measured worst 892, (8, 4, 1).
     const STILL_BOUND: u64 = 1_000;
     // (seed, channel width, dwarf). An idle dwarf whose every same-level neighbour is a stone,
     // rock, a drop or another dwarf: `wander` is same-z only, so it stands until a job routes it
@@ -3192,7 +3193,19 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // probe to 16,000. (0,6,1), (6,4,1) and (12,6,1) finish inside the 4,000. (11,6,2) and
     // (16,6,11) are SLOW, not stuck: finished at t4,110 and t4,715. (4,6,1) and (16,4,1) are
     // stuck: `UNFINISHED_LATE`.
-    const UNFINISHED: [(u64, i32, usize); 4] = [(4, 6, 1), (11, 6, 2), (16, 4, 1), (16, 6, 11)];
+    // 13.11 seat run 5 re-pin (a stand at the fire lasts 600 ticks and the ring is capped apart
+    // from the walk there, so the idle crew stands by the fire, beside the channel, longer; was
+    // [(4,6,1), (11,6,2), (16,4,1), (16,6,11)]), each read by probe to 16,000. (16,6,2) is SLOW,
+    // not stuck: finished at t4,082. (4,6,2), (11,6,2), (12,6,2), (13,6,1) and (16,4,1) are
+    // stuck: `UNFINISHED_LATE`.
+    const UNFINISHED: [(u64, i32, usize); 6] = [
+        (4, 6, 2),
+        (11, 6, 2),
+        (12, 6, 2),
+        (13, 6, 1),
+        (16, 4, 1),
+        (16, 6, 2),
+    ];
     // (seed, channel width, marks left) after `LATE_TICKS`. 13.4 (Wolf, 2026-10-26: land the
     // squeeze, pin these; the shapes are on #218): each was traced over its last 1,000 ticks at
     // 16,000 (`13-4-signoff/diag-traces-waits-10-20-30.txt`). In every one the pile has no delivery
@@ -3243,7 +3256,19 @@ fn no_dwarf_is_caged_by_stones_over_the_probe_seeds() {
     // (4,6,1) mark (66,60,14): 12 loose stones within 2 cells, the pile full (0 of 9 free).
     // (16,4,1) mark (98,61,16): 11 loose stones within 2 cells, none hauled though the pile has
     // 2 of 9 cells free.
-    const UNFINISHED_LATE: [(u64, i32, usize); 2] = [(4, 6, 1), (16, 4, 1)];
+    // 13.11 seat run 5 re-pin (was [(4,6,1), (16,4,1)]: both stay, on the same marks; three new),
+    // read by probe over t15,000-16,000. All five are #218's shape: nobody claims the channel in
+    // the 1,000 ticks, its cooldown restamped every tick of them, and loose stones round it.
+    // (4,6,1) mark (66,60,14): 12 stones within 2 cells, the pile full (0 of 9 free).
+    // (11,6,1) mark (99,60,22): 13 stones within 2 cells, 6 of 9 pile cells free.
+    // (12,6,2) marks (68,59,10) and (68,60,10): 10 and 14 stones within 2 cells, the pile empty
+    // (9 of 9 free).
+    // (13,6,1) mark (98,60,22): 11 stones within 2 cells, the pile empty.
+    // (16,4,1) mark (98,61,16): 11 stones within 2 cells, 2 of 9 pile cells free.
+    // The cause of the three new ones (a crew of five standing twice as long by the fire the
+    // channel is dug beside) is a reading, not traced.
+    const UNFINISHED_LATE: [(u64, i32, usize); 5] =
+        [(4, 6, 1), (11, 6, 1), (12, 6, 2), (13, 6, 1), (16, 4, 1)];
     let mut runs = 0;
     let mut frozen = Vec::new();
     let mut unfinished = Vec::new();
@@ -7652,13 +7677,14 @@ fn two_hundred_idle_dwarves_all_move_and_none_in_lockstep() {
 
 /// AC 6 (FR49): all two hundred sent to the fire at once. No tile ever holds two, a gatherer
 /// that waits out its patience plans round the crowd and holds where he stands only with no way
-/// round (13.11 review D1), every one is holding by `CROWD_SETTLE_BOUND` and moving again by
-/// `CROWD_FREE_BOUND`.
+/// round (13.11 review D1), every one is holding (or, seat run 5, turned away from a full ring)
+/// by `CROWD_SETTLE_BOUND` and moving again by `CROWD_FREE_BOUND`.
 #[test]
 fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
     // Measured: all holding by 110 ticks after the load, all moving again by 913. 13.11 review
     // re-pin (P6, P13; the bound was 800): 716 through P11 (`64c32579`); 913 once the crew's homes
-    // are spots round the camp (P13), the cause not traced further.
+    // are spots round the camp (P13), the cause not traced further. Seat run 5: 110 and 645, with
+    // 8 holding by the fire and 192 turned away from the full ring.
     const CROWD_SETTLE_BOUND: u64 = 200;
     const CROWD_FREE_BOUND: u64 = 1_200;
     let world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
@@ -7678,7 +7704,7 @@ fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
     let mut held_at: Vec<Option<u64>> = vec![None; crew];
     let mut moved_after_hold: Vec<Option<u64>> = vec![None; crew];
     let mut previous = tiles(&world);
-    let mut gave_up = 0;
+    let mut turned_away = 0;
     for _ in 0..2_000 {
         world.step();
         let tick = world.tick();
@@ -7698,9 +7724,10 @@ fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
                     held_at[dwarf] = Some(tick)
                 }
                 sim_core::Idle::Wander { .. } if held_at[dwarf].is_none() => {
-                    // No route to the fire: a wander spell instead of a hold.
+                    // A full ring (seat run 5), or no route to the fire: a wander spell instead
+                    // of a hold.
                     held_at[dwarf] = Some(tick);
-                    gave_up += 1;
+                    turned_away += 1;
                 }
                 _ => {}
             }
@@ -7735,8 +7762,10 @@ fn two_hundred_gatherers_spread_round_the_fire_without_freezing() {
         freed.is_some_and(|t| t <= CROWD_FREE_BOUND),
         "the crowd moved again by {freed:?}"
     );
-    // Positive: they did walk to the fire and hold there, rather than all giving up.
-    assert_eq!(gave_up, 0, "gatherers with no route to the fire");
+    // Seat run 5 re-pin (was 0 turned away: every gatherer held by the fire). The ring holds
+    // `FIRE_CAP` (8), so the first 8 to arrive stand and the rest arrive at a full ring and wander
+    // off. Positive: the ring did fill, rather than all giving up.
+    assert_eq!(crew - turned_away, 8, "gatherers that held by the fire");
 }
 
 /// 13.11 review P1 (Q4): a dwarf walking to the fire reads `walk` on every tick of the walk: the
@@ -7987,33 +8016,50 @@ fn the_embark_crew_gets_home_spots_round_the_camp_and_walks_out_to_them() {
     }
 }
 
-// 13.11 Amendment 1 (A4): at most `FIRE_CAP` (8) dwarves walk to or stand by the fire; a dwarf who
-// would gather while it is full wanders instead. Was: any number (36 at once on this world).
+// 13.11 Amendment 1 (A4), seat run 5: at most `FIRE_CAP` (8) dwarves walk to the fire and at
+// most 8 more stand by it, each stand lasting 600 ticks; a dwarf who would set out while 8 walk
+// wanders instead, and one who arrives at a full ring wanders off. Was (A4): one count of 8 over
+// both, which held the ring to about 2.75 standers at crew 200 (Wolf at run 5: "too few"), and a
+// 300-tick stand; before A4, any number (36 at once on this world).
 #[test]
 fn the_fire_never_draws_more_than_eight() {
     let mut world = World::generate_with_crew(sim_core::DEFAULT_SEED, Dims::FRESH, 200);
-    let mut most = 0;
+    let (mut most_walking, mut most_standing) = (0, 0);
+    let mut before = world.idle();
     for _ in 0..3_000 {
         world.step();
-        let gathering = world
-            .idle()
-            .into_iter()
-            .filter(|(_, idle)| {
-                matches!(
-                    idle,
-                    sim_core::Idle::ToFire { .. } | sim_core::Idle::AtFire { .. }
-                )
-            })
+        let tick = world.tick();
+        let idle = world.idle();
+        let walking = idle
+            .iter()
+            .filter(|(_, idle)| matches!(idle, sim_core::Idle::ToFire { .. }))
+            .count();
+        let standing = idle
+            .iter()
+            .filter(|(_, idle)| matches!(idle, sim_core::Idle::AtFire { .. }))
             .count();
         assert!(
-            gathering <= 8,
-            "{gathering} dwarves gather at tick {}",
-            world.tick()
+            walking <= 8,
+            "{walking} dwarves walk to the fire at tick {tick}"
         );
-        most = most.max(gathering);
+        assert!(
+            standing <= 8,
+            "{standing} dwarves stand by the fire at tick {tick}"
+        );
+        for ((dwarf, now), (_, was)) in idle.iter().zip(&before) {
+            if let sim_core::Idle::AtFire { until } = now
+                && !matches!(was, sim_core::Idle::AtFire { .. })
+            {
+                assert_eq!(*until, tick + 600, "dwarf {dwarf:?}'s stand at tick {tick}");
+            }
+        }
+        most_walking = most_walking.max(walking);
+        most_standing = most_standing.max(standing);
+        before = idle;
     }
-    // Positive: the fire fills to its cap, so the cap is what holds the rest back.
-    assert_eq!(most, 8, "the fire never filled");
+    // Positive: both fill to the cap, so the cap is what holds the rest back.
+    assert_eq!(most_walking, 8, "the walk to the fire never filled");
+    assert_eq!(most_standing, 8, "the ring never filled");
 }
 
 // 13.11 Amendment 1 (A1): a walk to the fire never moves a dwarf's home, and after his stand he

@@ -43,7 +43,8 @@ const WANDER_RADIUS: i32 = 3;
 const WANDER_LEASH: i32 = 8;
 /// 13.11 Amendment 1 (A2): each dwarf's home spot lies this many cells (on x or y) from the camp.
 const HOME_RING: std::ops::RangeInclusive<i32> = 10..=40;
-/// 13.11 Amendment 1 (A4): at most this many dwarves walk to or stand by the fire.
+/// 13.11 Amendment 1 (A4): at most this many dwarves walk to the fire, and (seat run 5) at most
+/// this many more stand by it.
 // NOTE: one count over every campfire; there is only the camp's until a second fire exists.
 const FIRE_CAP: usize = 8;
 const STREAM_HOME: u64 = 0x484f_4d45_5350_4f54; // "HOMESPOT"
@@ -74,8 +75,10 @@ const LINGER_TICKS: std::ops::RangeInclusive<u64> = 10..=400;
 const SKEW_STEPS: u64 = 1_000;
 /// 13.11 (FR66): how long a wander spell lasts before the dwarf chooses again (30 s at 1x).
 const IDLE_SPELL_TICKS: u64 = 300;
-/// 13.11: how long a gatherer holds by the fire once its walk ends.
-const GATHER_HOLD_TICKS: u64 = 300;
+/// 13.11: how long a gatherer holds by the fire once its walk ends. Seat run 5 (Wolf, 2026-12-19,
+/// the ring "too few"): 300 -> 600 (60 s at 1x), so the ring fills (6.6 standers on average at
+/// crew 200, was 2.75) without more dwarves on the road.
+const GATHER_HOLD_TICKS: u64 = 600;
 /// 13.11: how long a nap lasts.
 const NAP_TICKS: u64 = 300;
 /// 13.11: a gatherer goes only to a campfire within this many cells on x and y.
@@ -3995,10 +3998,16 @@ fn wander(
         .filter(|(_, emitter)| emitter.0 == LightKind::Campfire)
         .map(|(pos, _)| *pos)
         .collect();
-    // 13.11 Amendment 1 (A4): who walks to or stands by the fire, against `FIRE_CAP`.
-    let mut gathering = dwarves
+    // 13.11 seat run 5 (Wolf, "too few"): who walks to the fire and who stands by it, each against
+    // `FIRE_CAP`. One count over both (A4) held the ring to about 2.75 standers: most places went
+    // to dwarves still walking there from homes 10-40 cells out.
+    let mut walking_to_fire = dwarves
         .iter()
-        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. } | Idle::AtFire { .. }))
+        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. }))
+        .count();
+    let mut standing_at_fire = dwarves
+        .iter()
+        .filter(|(.., idle)| matches!(**idle, Idle::AtFire { .. }))
         .count();
 
     for (
@@ -4063,7 +4072,7 @@ fn wander(
                         wander.home = here;
                     }
                     commands.entity(entity).remove::<Path>();
-                    end_gather_walk(&mut idle, tick);
+                    end_gather_walk(&mut idle, tick, &mut standing_at_fire, fresh_spell);
                     *state = idle_walk_state(*idle);
                     continue;
                 }
@@ -4110,7 +4119,12 @@ fn wander(
                                             commands.entity(entity).insert(Path(route));
                                         }
                                         _ => {
-                                            end_gather_walk(&mut idle, tick);
+                                            end_gather_walk(
+                                                &mut idle,
+                                                tick,
+                                                &mut standing_at_fire,
+                                                fresh_spell,
+                                            );
                                             *state = JobState::Idle;
                                         }
                                     }
@@ -4182,7 +4196,7 @@ fn wander(
                     commands.entity(entity).remove::<Arriving>();
                 }
                 // NOTE: a gatherer pushed onto an exit path also holds where that path ends.
-                end_gather_walk(&mut idle, tick);
+                end_gather_walk(&mut idle, tick, &mut standing_at_fire, fresh_spell);
             }
             continue;
         }
@@ -4236,7 +4250,7 @@ fn wander(
                     Some(route) if !route.is_empty() => {
                         commands.entity(entity).insert(Path(route));
                     }
-                    Some(_) => end_gather_walk(&mut idle, tick),
+                    Some(_) => end_gather_walk(&mut idle, tick, &mut standing_at_fire, fresh_spell),
                     None => *idle = fresh_spell,
                 }
                 // 13.11 review P1: the re-plan's tick reads as the walk or the stand it starts.
@@ -4281,8 +4295,8 @@ fn wander(
                     *state = JobState::Idle;
                     continue;
                 }
-                // A4: a full fire turns a gatherer into a wanderer.
-                if roll >= 60 && gathering < FIRE_CAP {
+                // A4: a full walk to the fire turns a gatherer into a wanderer.
+                if roll >= 60 && walking_to_fire < FIRE_CAP {
                     let nearest = fires
                         .iter()
                         .filter(|fire| {
@@ -4300,15 +4314,18 @@ fn wander(
                             &goal_box(&terrain, &blocked, fire),
                         ) {
                             Some(route) if route.is_empty() => {
-                                gathering += 1;
-                                *idle = Idle::AtFire {
-                                    until: tick + GATHER_HOLD_TICKS,
-                                };
+                                *idle = Idle::ToFire { fire, waited: 0 };
+                                end_gather_walk(
+                                    &mut idle,
+                                    tick,
+                                    &mut standing_at_fire,
+                                    fresh_spell,
+                                );
                                 *state = JobState::Idle;
                                 continue;
                             }
                             Some(route) => {
-                                gathering += 1;
+                                walking_to_fire += 1;
                                 commands.entity(entity).insert(Path(route));
                                 *idle = Idle::ToFire { fire, waited: 0 };
                                 // 13.11 review P1: the walk reads as one from its choice tick.
@@ -4433,11 +4450,17 @@ fn skewed(range: std::ops::RangeInclusive<u64>, x: u64) -> u64 {
 }
 
 /// 13.11: a gatherer's walk is over (its path ended, was given up, or it ran out of patience): it
-/// holds by the fire where it stands. Any other activity is left as it is.
-fn end_gather_walk(idle: &mut Idle, tick: u64) {
+/// holds by the fire where it stands. Seat run 5: with `FIRE_CAP` already standing there, the ring
+/// is full and it starts `fresh_spell` instead. Any other activity is left as it is.
+fn end_gather_walk(idle: &mut Idle, tick: u64, standing_at_fire: &mut usize, fresh_spell: Idle) {
     if matches!(idle, Idle::ToFire { .. }) {
-        *idle = Idle::AtFire {
-            until: tick + GATHER_HOLD_TICKS,
+        *idle = if *standing_at_fire < FIRE_CAP {
+            *standing_at_fire += 1;
+            Idle::AtFire {
+                until: tick + GATHER_HOLD_TICKS,
+            }
+        } else {
+            fresh_spell
         };
     }
 }

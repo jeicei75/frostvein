@@ -89,9 +89,10 @@ PY
 mutation "7 nobody gathers: the gather share is gone (Q2)" sim-core an_idle_crew_wanders_gathers_at_the_fire_and_naps <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                if roll >= 60 && gathering < FIRE_CAP {\n'
+# Re-pointed seat run 5: the walk to the fire has its own count.
+old = '                if roll >= 60 && walking_to_fire < FIRE_CAP {\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '                if roll >= 85 && gathering < FIRE_CAP {\n'))
+p.write_text(s.replace(old, '                if roll >= 85 && walking_to_fire < FIRE_CAP {\n'))
 PY
 
 mutation "8 the gather range is unbounded (Q2)" sim-core a_dwarf_beyond_the_gather_range_never_walks_to_the_fire <<'PY'
@@ -113,9 +114,10 @@ PY
 mutation "10 a hold by the fire never ends (AC 6)" sim-core two_hundred_gatherers_spread_round_the_fire_without_freezing <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '    if matches!(idle, Idle::ToFire { .. }) {\n        *idle = Idle::AtFire {\n            until: tick + GATHER_HOLD_TICKS,\n'
+# Re-pointed seat run 5: the stand is set inside the ring's cap.
+old = '            Idle::AtFire {\n                until: tick + GATHER_HOLD_TICKS,\n            }\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '    if matches!(idle, Idle::ToFire { .. }) {\n        *idle = Idle::AtFire {\n            until: u64::MAX + 0 * tick,\n'))
+p.write_text(s.replace(old, '            Idle::AtFire {\n                until: u64::MAX + 0 * tick,\n            }\n'))
 PY
 
 mutation "11 a nap never ends (AC 4)" sim-core two_hundred_idle_dwarves_all_move_and_none_in_lockstep <<'PY'
@@ -272,20 +274,23 @@ assert s.count(old) == 1
 p.write_text(s.replace(old, '        let _ = (seed, id, &from_camp);\n'))
 PY
 
-mutation "30 the fire has no cap (A4)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+mutation "30 the walk to the fire has no cap (A4)" sim-core the_fire_never_draws_more_than_eight <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                if roll >= 60 && gathering < FIRE_CAP {\n'
+# Re-pointed seat run 5: the cap on setting out counts the walkers alone.
+old = '                if roll >= 60 && walking_to_fire < FIRE_CAP {\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '                if roll >= 60 {\n'))
 PY
 
-mutation "31 the cap forgets those walking to the fire (A4)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+# Re-pointed seat run 5 (was "the cap forgets those walking to the fire"): A4's one count over
+# walkers and standers is the mutant now; it held the ring to about 2.75 (Wolf: "too few").
+mutation "31 the walk to the fire counts the standers too (A4's one count, seat run 5)" sim-core the_fire_never_draws_more_than_eight <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. } | Idle::AtFire { .. }))\n'
+old = '    let mut walking_to_fire = dwarves\n        .iter()\n        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. }))\n'
 assert s.count(old) == 1
-p.write_text(s.replace(old, '        .filter(|(.., idle)| matches!(**idle, Idle::AtFire { .. }))\n'))
+p.write_text(s.replace(old, '    let mut walking_to_fire = dwarves\n        .iter()\n        .filter(|(.., idle)| matches!(**idle, Idle::ToFire { .. } | Idle::AtFire { .. }))\n'))
 PY
 
 # First written as "plans through the crowd" against `every_arrival_ends_...`: SURVIVED. Since the
@@ -487,7 +492,24 @@ PY
 mutation "55 a gatherer with no way round never holds (review D1/P11, the hold side; round 2 R2)" sim-core a_blocked_gatherer_walks_round_to_the_fire_or_holds_with_no_way_round <<'PY'
 import pathlib
 p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
-old = '                                        _ => {\n                                            end_gather_walk(&mut idle, tick);\n                                            *state = JobState::Idle;\n                                        }\n'
+# Re-pointed seat run 5: the call takes the ring's count.
+old = '                                        _ => {\n                                            end_gather_walk(\n                                                &mut idle,\n                                                tick,\n                                                &mut standing_at_fire,\n                                                fresh_spell,\n                                            );\n                                            *state = JobState::Idle;\n                                        }\n'
 assert s.count(old) == 1
 p.write_text(s.replace(old, '                                        _ => {}\n'))
+PY
+
+mutation "56 a walker arriving at a full ring stands anyway (seat run 5)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = '        *idle = if *standing_at_fire < FIRE_CAP {\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, '        *idle = if true {\n'))
+PY
+
+mutation "57 a stand at the fire is 300 ticks again (seat run 5)" sim-core the_fire_never_draws_more_than_eight <<'PY'
+import pathlib
+p = pathlib.Path('crates/sim-core/src/lib.rs'); s = p.read_text()
+old = 'const GATHER_HOLD_TICKS: u64 = 600;\n'
+assert s.count(old) == 1
+p.write_text(s.replace(old, 'const GATHER_HOLD_TICKS: u64 = 300;\n'))
 PY
