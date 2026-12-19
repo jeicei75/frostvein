@@ -174,3 +174,17 @@ here is fixed in this story; anything else goes to an issue.
 **2026-12-08, run 3 (stroll and linger), branch at `94e06fe6`.** Wolf's words: "Well now they have their own tempo except walking and stopping takes always as long time for all dwarves so length for walking and waiting could be random and especially for walking sometimes much longer". S1: each his own tempo. S2/S3 not answered one by one.
 
 **2026-12-09, run 4 (walks and stops of any length), branch at `0519b28a`.** Wolf's words: "T1 yes T2 yes now..we can tweak it later on T3 yes ... now it feels more natural already so I am happy atm". Kept; lengths tuning deferred.
+
+**2026-12-19, run 5 (after the review: D5, D7, AC 13), branch at `6b676525`.** Wolf's words: "csv is in signoff folder.. still perf issues but need to probably have another story for fixing those"; "yes.. also digging large areas are still a big issue"; then, one by one: "U1 yes U2 yes U3 did not check tui U4 too few I think". So U1 (the fire-facing pose) and U2 (the nap pose) pass; U3 (the tui, and whether the counts always show) was not sat; U4 (the ring of 2 to 3 at the fire, D7) reads too few, and that is open for Wolf's ruling. Round 3 of the review skipped.
+
+U5, the perf log `13-11-signoff/13-11-seat-run5.csv` (vsync on, subdiv 4, 10,971 frames over 203 s, crew 5 to 200, no edit frames). Steady frametime by crew:
+
+| crew | p50 | p95 | frames >= 50 ms |
+|---|---|---|---|
+| 5-19 | 16.2 ms | 21.4 | 4 |
+| 50-99 | 15.7 | 29.5 | 2 |
+| 100-149 | 18.4 | 40.6 | 15 |
+| 150-198 | 18.5 | 50.2 | 52 |
+| 200 (66 s) | 19.6 | 61.8 | 329 |
+
+The median barely moves (13.8 run 3 read 19.8 ms at crew 198 before its big dig); the stutter does: p95 62 ms against 13.8's 21.8, and a frame of 50 ms or more every 135 ms (median gap) at crew 200. A likely contributor is the whole crew now moving where idle dwarves used to stand; not traced. 13.10's `.bin\13-10-seat-fresh.csv` stays on the Windows side and is not compared. Wolf: perf goes to a follow-up story, digging large areas with it; the open issues are #224 (crowd frame cost), #245 (dig frame cost), #225 and #236 (the sim after a big dig).
