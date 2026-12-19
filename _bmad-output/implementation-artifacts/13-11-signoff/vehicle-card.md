@@ -147,6 +147,37 @@ the fire, or too few?** Numbers are tuned later (your Q2 ruling); this asks only
 **U5. The gui frame rate.** The perf log `.bin\13-11-seat-run5.csv` goes beside 13.10's `.bin\13-10-seat-fresh.csv`
 (NFR13). Did the frame rate feel any different from 13.10's fresh game?
 
+## Run 6: a fuller ring (U4)
+
+Your run 5 ruling, on top of run 5:
+
+- **Walking to the fire and standing by it count apart.** 8 may walk there and 8 more may stand; a dwarf who
+  arrives at a full ring wanders off.
+- **A stand by the fire lasts 60 s at Normal** (was 30 s).
+- The stand stays 3 cells out: 2 put the ring on a stockpile laid round the camp and jammed its haulers.
+
+By measurement about 6 to 7 stand at the fire at crew 200 (was 2 to 3), at most 8.
+
+Same commands as run 5, with the perf log named for this run:
+
+```bash
+# WSL, from the repo, at the branch HEAD
+cargo build --release -p simd
+target/release/simd 7451
+```
+
+```powershell
+# PowerShell, from D:\Workspace\frostvein
+.\scripts\launch-gui.ps1 -GuiArgs @('--subdiv','4','--perf-log','D:\Workspace\frostvein\.bin\13-11-seat-run6.csv')
+```
+
+Give no orders, and let the crew grow past 100 or so.
+
+**V1. The ring at the fire. Does it read as a crowd at the fire now?**
+
+**V2 (optional). The tui, not seen at run 5:** `cargo run --release -p tui`. Do the `z`, the roster words and the
+`fire F  nap N` counts read, and should the counts show only when someone is idle?
+
 ## Questions
 
 **Q1. Is the idle crew alive and not boring at fast4x: wandering, gathering and napping in a mix you can see?**

@@ -1,0 +1,14 @@
+frostvein gate
+  cargo fmt --check           ok  0s
+  cargo clippy -D warnings    ok  3s
+  cargo test                  ok  825s
+  cargo test (release real-work scenario)ok  31s
+  cargo test (pixel guards)   ok  1485s
+  tui has no sim-core edge                ok
+  client-core has no sim-core edge        ok
+  gui has no sim-core edge                ok
+  metrics ledger tests        ok  0s
+  bench tests                 ok  20s
+  mutation tables still apply ok  17s
+reaped 28 stale build artifacts from target (0.4 GB)
+GATE GREEN  2383s

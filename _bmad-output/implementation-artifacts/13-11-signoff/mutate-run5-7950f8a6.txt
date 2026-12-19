@@ -1,0 +1,10 @@
+# 13.11 seat run 5 rows, scripts/mutate.sh on 7950f8a6 (rows 7, 10, 30, 31, 55 re-pointed; 56, 57 new)
+7 nobody gathers: the gather share is gone (Q2)              KILLED
+10 a hold by the fire never ends (AC 6)                      KILLED
+30 the walk to the fire has no cap (A4)                      KILLED
+31 the walk to the fire counts the standers too (A4's one count, seat run 5) KILLED
+55 a gatherer with no way round never holds (review D1/P11, the hold side; round 2 R2) KILLED
+56 a walker arriving at a full ring stands anyway (seat run 5) KILLED  (scenario.rs:8045, standers <= 8)
+57 a stand at the fire is 300 ticks again (seat run 5)       KILLED  (scenario.rs:8053, the stand's 600)
+
+All mutations killed.

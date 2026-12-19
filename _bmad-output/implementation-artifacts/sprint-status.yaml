@@ -2933,6 +2933,8 @@ development_status:
   # accepted); no source change, no full gate (Wolf). Stays in-progress: D5 seat sitting (card run 5) owed, then the PR.
   # 2026-12-19: seat run 5 SAT: poses yes, tui not sat, the ring at the fire "too few" (D7, open for Wolf); round 3
   # skipped. Perf stutter at crew 200 and large digs -> follow-up story (#224, #225, #236, #245). Stays in-progress.
+  # 2026-12-19: U4 ruled and built (7950f8a6: 8 walk + 8 stand, 60 s stand; closer dropped); rows killed; full gate
+  # GREEN at 7950f8a6. Next: Wolf sits card run 6 (U4), then the PR.
   # WANDER_RADIUS 3); re-take 13.6's AC 8 NFR12 baseline once idle dwarves wander.
   13-12-fires-burn-wood: backlog
   13-13-the-cold: backlog
